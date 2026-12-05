@@ -1,7 +1,10 @@
 /* Đồng bộ Firebase cho app Km. Mọi dữ liệu nằm dưới nút "km"; không đụng dữ liệu app Đầu Máy.
    Mỗi chuyến / sửa chữa / ký hiệu là một bản ghi riêng nên hai người nhập không đè nhau.
    Mục chưa gửi được giữ trên máy (pend) và gửi lại khi có mạng hoặc khi mở lại app. */
-const FB={apiKey:"AIzaSyBkrhho3ypPh5t9rX-E21jp9ciUVRp-Jcw",authDomain:"quanlydaumay.firebaseapp.com",databaseURL:"https://quanlydaumay-default-rtdb.firebaseio.com",projectId:"quanlydaumay",appId:"1:740314355852:web:65893c774a115b2b2ac3a9"};
+const FB={apiKey:"AIzaSyCfnvbtW7LXE8QkiBAU_LyHXHvVh7OSoeE",authDomain:"kmdaumay.firebaseapp.com",databaseURL:"https://kmdaumay-default-rtdb.asia-southeast1.firebasedatabase.app",projectId:"kmdaumay",appId:"1:915072484134:web:e24b63221d0c68653f77e7"};
+/* dự án app Đầu Máy: chỉ dùng để đọc số hiệu */
+const FBQ={apiKey:"AIzaSyBkrhho3ypPh5t9rX-E21jp9ciUVRp-Jcw",authDomain:"quanlydaumay.firebaseapp.com",databaseURL:"https://quanlydaumay-default-rtdb.firebaseio.com",projectId:"quanlydaumay",appId:"1:740314355852:web:65893c774a115b2b2ac3a9"};
+let qapp=null;
 const META=['id','loai','doi','base','kdtg','dkdm'];
 let db,auth,me=null,remote={},pend={},shadow={},flying={},ready=false,online=false,fail='',ref=null;
 const lsGet=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
@@ -28,12 +31,22 @@ save=function(id){if(!ready)return say('Chưa tải xong dữ liệu, chưa lưu
  lsPut('kmdm_pend_'+me.uid,pend);flush()};
 const basePush=push;push=function(e){e.by=userName();basePush(e)};
 function show(){const a=document.activeElement;if(!a||!/INPUT|TEXTAREA|SELECT/.test(a.tagName))draw()}
-function draw(){status();if(!me){$('nav').innerHTML='';$('main').innerHTML=`<div class="card"><h3>Đăng nhập</h3><p class="mut">Dùng tài khoản của app Đầu Máy.</p><label>Email</label><input id="em" type="email" autocomplete="username"><label>Mật khẩu</label><input id="pw" type="password" autocomplete="current-password" onkeydown="if(event.key==='Enter')login()"><p><button class="p" style="width:100%" onclick="login()">Đăng nhập</button></p></div>`;return}
+function draw(){status();if(!me){$('nav').innerHTML='';$('main').innerHTML=`<div class="card"><h3>Đăng nhập</h3><p class="mut">Dùng tài khoản app Km Đầu Máy.</p><label>Email</label><input id="em" type="email" autocomplete="username"><label>Mật khẩu</label><input id="pw" type="password" autocomplete="current-password" onkeydown="if(event.key==='Enter')login()"><p><button class="p" style="width:100%" onclick="login()">Đăng nhập</button></p></div>`;return}
  if(!ready){$('nav').innerHTML='';$('main').innerHTML=`<div class="card">${fail?`<p>${h(fail)}</p><p class="mut">Gửi mã này cho quản trị viên để cấp quyền:</p><p><b style="word-break:break-all">${h(me.uid)}</b></p>`:'<p>Đang tải dữ liệu… Lần đầu cần có mạng.</p>'}<button onclick="logout()">Đăng xuất</button></div>`;return}
  baseRender()}
 const baseRender=render,baseSet=set;
 render=function(){if(me&&ready)baseRender();else draw()};
-set=function(){return baseSet()+`<div class="card"><h3>Tài khoản</h3><p class="mut">${h(me.email)}. Dữ liệu dùng chung: sửa, xóa, khôi phục ở đây áp dụng cho cả hai người.</p><button onclick="two(this,logout)">Đăng xuất</button></div>`};
+/* chỉ ĐỌC số hiệu từ app Đầu Máy; không lưu mật khẩu, đọc xong đăng xuất, không ghi gì bên đó */
+async function importQldm(){if(!online)return say('Cần có mạng để lấy danh sách');if(!ready)return;
+ const em=$('qem').value.trim(),pw=$('qpw').value;if(!em||!pw)return say('Nhập email và mật khẩu của app Đầu Máy');
+ qapp=qapp||firebase.initializeApp(FBQ,'qldm');const qa=qapp.auth();let v;say('Đang lấy danh sách…');
+ try{await qa.setPersistence('none');await qa.signInWithEmailAndPassword(em,pw);v=(await qapp.database().ref('v6/locomotives').once('value')).val()}
+ catch(e){return say('Không đọc được danh sách: '+(e.code||e.message))}
+ finally{try{await qa.signOut()}catch(e){}}
+ if(!me||!ready)return;const ids=[...new Set(Object.values(v||{}).filter(l=>l&&!l.deleted).map(l=>String(l.number||'').trim().toUpperCase()).filter(x=>/^(D9E|D13E|D18E|D19E)-\d+$/.test(x)))];
+ const add=ids.filter(id=>!L[id]);add.forEach(id=>{L[id]=newLoco(id,'');save(id)});render();say('App Đầu Máy có '+ids.length+' máy, đã thêm '+add.length+' máy mới')}
+const importCard='<div class="card"><h3>Số hiệu từ app Đầu Máy</h3><p class="mut">Chỉ lấy số hiệu đầu máy. Máy đã có giữ nguyên. Đăng nhập tài khoản quanlydaumay một lần, mật khẩu không được lưu.</p><label>Email quanlydaumay</label><input id="qem" type="email" autocomplete="off"><label>Mật khẩu</label><input id="qpw" type="password" autocomplete="off"><p><button class="p" onclick="importQldm()">Lấy số hiệu đầu máy</button></p></div>';
+set=function(){return importCard+baseSet()+`<div class="card"><h3>Tài khoản</h3><p class="mut">${h(me.email)}. Dữ liệu dùng chung: sửa, xóa, khôi phục ở đây áp dụng cho cả hai người.</p><button onclick="two(this,logout)">Đăng xuất</button></div>`};
 function login(){auth.signInWithEmailAndPassword($('em').value.trim(),$('pw').value).catch(e=>say('Không đăng nhập được: '+(e.code||e.message)))}
 function logout(){auth.signOut()}
 function onUser(u){if(ref)ref.off();ref=null;me=u;ready=false;fail='';remote={};pend={};flying={};L={};cfg=structuredClone(DEFCFG);form={};draft={};
