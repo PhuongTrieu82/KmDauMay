@@ -249,7 +249,7 @@ function setPrev(e){const m=L[e.dataset.id],x=month(),i=x.i,prevEnd=shift(x.mo+'
  base[i]=v;m.base={d:prevEnd,v:base};save(m.id);render();say(m.id+': đã lưu '+LV[i]+' = '+nf(v)+' tính đến hết '+vd(prevEnd))}
 function repRows(){const d=form.rd||iso(new Date());return[['Đầu máy',...SHOW,'Trạng thái','SC trong ngày'],...sorted().map(m=>{const c=calc(m,d);return[m.id,...SHOW.map(n=>c.v[LV.indexOf(n)]),c.st,c.sc]})]}
 function month(){const mo=form.mo||iso(new Date()).slice(0,7),[y,n]=mo.split('-').map(Number),N=new Date(y,n,0).getDate(),i=LV.indexOf('R1'),today=iso(new Date()),prevEnd=shift(mo+'-01',-1);
- return{mo,i,N,rows:sorted().sort((a,b)=>(a.tt||999)-(b.tt||999)).map(m=>{const p=m.base.d<=prevEnd?calc(m,prevEnd):null;let sum=0;
+ return{mo,i,N,rows:sorted().sort((a,b)=>(a.tt||999)-(b.tt||999)).map(m=>{const p=m.base.d<=prevEnd?calc(m,prevEnd):((m.ev||[]).some(k=>(k.t==='run'||k.t==='sc')&&k.d>prevEnd&&k.d<=m.base.d)?null:{v:m.base.v.map(k=>k||0)});let sum=0;
   const days=Array.from({length:N},(_,j)=>{const d=mo+'-'+String(j+1).padStart(2,'0'),ev=(m.ev||[]).filter(e=>e.d===d).sort((a,b)=>a.k-b.k),runs=ev.filter(e=>e.t==='run'),sc=ev.filter(e=>e.t==='sc').map(e=>e.cap),st=ev.filter(e=>e.t==='st').pop();
    const o={d,note:'',code:'',at:'',dash:false,km:null,mt:'',sc:sc.join(' '),cls:''};
    if(runs.length){sum+=runs.reduce((a,e)=>a+e.km,0);o.at=atOf(runs[runs.length-1]);o.mt=runs.flatMap(e=>e.mts||[]).join('/')}
