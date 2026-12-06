@@ -49,7 +49,7 @@ const importCard='<div class="card"><h3>Số hiệu từ app Đầu Máy</h3><p 
 set=function(){return importCard+baseSet()+`<div class="card"><h3>Tài khoản</h3><p class="mut">${h(me.email)}. Dữ liệu dùng chung: sửa, xóa, khôi phục ở đây áp dụng cho cả hai người.</p><button onclick="two(this,logout)">Đăng xuất</button></div>`};
 function login(){auth.signInWithEmailAndPassword($('em').value.trim(),$('pw').value).catch(e=>say('Không đăng nhập được: '+(e.code||e.message)))}
 function logout(){auth.signOut()}
-function onUser(u){if(ref)ref.off();ref=null;me=u;ready=false;fail='';remote={};pend={};flying={};L={};cfg=structuredClone(DEFCFG);form={};draft={};
+function onUser(u){if(ref)ref.off();ref=null;me=u;ready=false;fail='';remote={};pend={};flying={};L={};cfg=structuredClone(DEFCFG);ui={};draft={};
  if(!u)return draw();
  pend=lsGet('kmdm_pend_'+u.uid)||{};const c=lsGet('kmdm_cache_'+u.uid);if(c){remote=c;ready=true;build()}draw();
  ref=db.ref('km');
