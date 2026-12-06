@@ -5,7 +5,7 @@ const FB={apiKey:"AIzaSyCfnvbtW7LXE8QkiBAU_LyHXHvVh7OSoeE",authDomain:"kmdaumay.
 /* dự án app Đầu Máy: chỉ dùng để đọc số hiệu */
 const FBQ={apiKey:"AIzaSyBkrhho3ypPh5t9rX-E21jp9ciUVRp-Jcw",authDomain:"quanlydaumay.firebaseapp.com",databaseURL:"https://quanlydaumay-default-rtdb.firebaseio.com",projectId:"quanlydaumay",appId:"1:740314355852:web:65893c774a115b2b2ac3a9"};
 let qapp=null;
-const META=['id','loai','doi','base','kdtg','dkdm'];
+const META=['id','loai','doi','tt','tram','base','kdtg','dkdm'];
 let db,auth,me=null,remote={},pend={},shadow={},flying={},ready=false,online=false,fail='',ref=null;
 const lsGet=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
 const lsPut=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){say('Bộ nhớ máy đầy, hãy giữ mạng để gửi dữ liệu')}};

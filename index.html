@@ -59,7 +59,7 @@ const LV=['Ro','Rt','R1','R2','Rk','Rđ'];
 const SHOW=LV; // hiện đủ các cấp
 const LIM={D9E:[1000,5000,25000,100000,200000,600000],D13E:[1000,10000,30000,100000,200000,600000],D18E:[5000,20000,40000,160000,320000,1280000],D19E:[1700,10000,30000,110000,220000,880000]};
 const STT=['Vận dụng','Chờ kế hoạch (CKH)','Lâm tu','Đang sửa chữa','Kiểm định thùng gió (KĐTG)','Đăng kiểm đầu máy (ĐKĐM)'];
-const DEFCFG={st:[['YV','Yên Viên',null],['HN','Hà Nội',0],['GB','Giáp Bát',5],['TH','Thanh Hóa',null],['V','Vinh',319],['ĐH','Đồng Hới',522],['H','Huế',688],['ĐN','Đà Nẵng',791]].map(a=>({c:a[0],n:a[1],p:a[2]})),tr:[]};
+const DEFCFG={st:[['YV','Yên Viên',null],['HN','Hà Nội',0],['GB','Giáp Bát',5],['TH','Thanh Hóa',null],['V','Vinh',319],['PT','Phúc Trạch',null],['ĐH','Đồng Hới',522],['H','Huế',688],['ĐN','Đà Nẵng',791]].map(a=>({c:a[0],n:a[1],p:a[2]})),tr:[]};
 let L={},cfg=structuredClone(DEFCFG),tab='home',cur=null,col=null,filter='',form={},draft={};
 
 /* ---- tính toán ---- */
@@ -167,7 +167,7 @@ function one(){const m=L[cur],c=calc(m),t=iso(new Date());
  ${fcOne(m)}
  <div class="card"><h3>Xác nhận sửa chữa xong</h3><div class="row"><div><label>Ngày</label>${dinp('scd',t)}</div><div><label>Cấp</label><select id="scc">${opt(SHOW,'R1')}</select></div></div>
  <p class="mut">Cấp đã chọn và các cấp nhỏ hơn về 0. Cấp lớn hơn cộng tiếp.</p><button class="p" onclick="addSc()">Xác nhận</button></div>
- <div class="card"><h3>Đội</h3><div class="row"><input id="doi" value="${h(m.doi)}" placeholder="Ví dụ 11"><button onclick="saveDoi()">Lưu đội</button></div></div>
+ <div class="card"><h3>Đội, trạm</h3><div class="row"><div><label>Đội</label><input id="doi" value="${h(m.doi)}" placeholder="Ví dụ 11"></div><div><label>Trạm (viết tắt)</label><input id="tram" value="${h(m.tram)}"></div><button onclick="saveDoi()">Lưu</button></div></div>
  <div class="card"><h3>Trạng thái</h3><div class="row"><div><label>Từ ngày</label>${dinp('std',t)}</div><div><label>Trạng thái</label><select id="sts">${opt(stList(),c.st)}</select></div></div><p><button onclick="addSt()">Lưu trạng thái</button></p></div>
  <div class="card"><h3>Hạn kiểm định (báo trước 14 ngày)</h3><div class="row"><div><label>Hạn KĐTG</label>${dinp('kd',m.kdtg)}</div><div><label>Hạn ĐKĐM</label>${dinp('dk',m.dkdm)}</div></div><p><button onclick="saveDue()">Lưu hạn</button></p></div>
  <div class="card"><h3>Số km đầu kỳ</h3><p class="mut">Số lũy tiến tính đến hết ngày chốt. Km nhập sau ngày này được cộng thêm. Ô trống tính là 0.</p>
@@ -180,7 +180,7 @@ function two(b,fn){if(b.dataset.ok){fn();return}b.dataset.ok=1;const o=b.textCon
 function push(e){const m=L[cur];e.k=Date.now()*1000+Math.floor(Math.random()*1000);(m.ev=m.ev||[]).push(e);save(m.id)}
 function addSc(){const d=pd($('scd').value);if(!d)return say('Nhập ngày dạng dd/mm/yy');push({t:'sc',d,cap:$('scc').value});render();say(d<=L[cur].base.d?'Đã lưu, nhưng ngày này trước ngày chốt nên không đổi số km':'Đã xác nhận sửa chữa')}
 function addSt(){const d=pd($('std').value);if(!d)return say('Nhập ngày dạng dd/mm/yy');push({t:'st',d,s:$('sts').value});render();say('Đã lưu')}
-function saveDoi(){L[cur].doi=$('doi').value.trim();save(cur);render();say('Đã lưu đội')}
+function saveDoi(){L[cur].doi=$('doi').value.trim();L[cur].tram=$('tram').value.trim();save(cur);render();say('Đã lưu')}
 function saveDue(){const a=pd($('kd').value),b=pd($('dk').value);if(a===null||b===null)return say('Ngày nhập dạng dd/mm/yy');L[cur].kdtg=a;L[cur].dkdm=b;save(cur);render();say('Đã lưu hạn')}
 function saveBase(){const v=LV.map((n,i)=>SHOW.includes(n)?num($('b'+i).value):L[cur].base.v[i]);if(v.some(x=>Number.isNaN(x)||x<0))return say('Km phải là số không âm');const d=pd($('bd').value);if(!d)return say('Nhập ngày chốt dạng dd/mm/yy');L[cur].base={d,v:v.map(x=>x||0)};save(cur);render();say('Đã lưu số đầu kỳ')}
 function delEv(k){L[cur].ev=L[cur].ev.filter(e=>e.k!==k);save(cur);render()}
@@ -241,7 +241,7 @@ function saveInit(){const ids=Object.keys(draft).filter(id=>L[id]);if(!ids.lengt
 
 function repRows(){const d=form.rd||iso(new Date());return[['Đầu máy',...SHOW,'Trạng thái','SC trong ngày'],...sorted().map(m=>{const c=calc(m,d);return[m.id,...SHOW.map(n=>c.v[LV.indexOf(n)]),c.st,c.sc]})]}
 function month(){const mo=form.mo||iso(new Date()).slice(0,7),[y,n]=mo.split('-').map(Number),N=new Date(y,n,0).getDate(),i=LV.indexOf('R1'),today=iso(new Date()),prevEnd=shift(mo+'-01',-1);
- return{mo,i,N,rows:sorted().map(m=>{const p=m.base.d<=prevEnd?calc(m,prevEnd):null;let sum=0;
+ return{mo,i,N,rows:sorted().sort((a,b)=>(a.tt||999)-(b.tt||999)).map(m=>{const p=m.base.d<=prevEnd?calc(m,prevEnd):null;let sum=0;
   const days=Array.from({length:N},(_,j)=>{const d=mo+'-'+String(j+1).padStart(2,'0'),ev=(m.ev||[]).filter(e=>e.d===d).sort((a,b)=>a.k-b.k),runs=ev.filter(e=>e.t==='run'),sc=ev.filter(e=>e.t==='sc').map(e=>e.cap),st=ev.filter(e=>e.t==='st').pop();
    const o={d,note:'',code:'',at:'',dash:false,km:null,mt:'',sc:sc.join(' '),cls:''};
    if(runs.length){sum+=runs.reduce((a,e)=>a+e.km,0);o.at=atOf(runs[runs.length-1]);o.mt=runs.flatMap(e=>e.mts||[]).join('/')}
@@ -260,9 +260,9 @@ function monthTable(){const x=month(),lv=LV[x.i];
   return`<td class="day ${o.cls==='g'?'':o.cls}${we(x.mo,+o.d.slice(8))}" data-id="${h(r.m.id)}" data-d="${o.d}" onclick="cell(this)"><div class="l">${red?`<span class="red">${h(red)}</span> `:''}${h(top)}</div><div class="m">${h(mid)}</div>${o.note?`<div class="note">&lt;${h(o.note)}&gt;</div>`:''}<div class="l">${h(o.mt)}</div></td>`};
  const teams=[...new Set(x.rows.map(r=>r.m.doi||''))].sort((a,b)=>a.localeCompare(b,'vi',{numeric:true}));
  return`<div class="scroll book"><table><tr><th class="no" style="font-size:12px;color:#16202a">Số hiệu<br>đầu máy</th><th style="min-width:96px">CẤP S/C<br>${h(lv)} tháng trước</th>${Array.from({length:x.N},(_,j)=>`<th class="${we(x.mo,j+1)}">${j+1}</th>`).join('')}<th style="min-width:70px">Km tháng</th></tr>
- ${teams.map(t=>(t?`<tr class="team"><td class="no" style="font-size:13px">Đội ${h(t)}</td><td></td>${Array.from({length:x.N},(_,j)=>`<td class="${we(x.mo,j+1)}"></td>`).join('')}<td></td></tr>`:'')+x.rows.filter(r=>(r.m.doi||'')===t).map(r=>{const [loai,so]=r.m.id.split('-');
-  return`<tr><td class="no">${h(so)}<small>${h(loai)}</small></td><td><div class="l"></div><div class="m">${r.p?nf(r.p.v[x.i]):'—'}</div><div class="l"></div></td>${r.days.map(o=>dayCell(r,o)).join('')}<td><div class="l"></div><div class="m">${nf(r.sum)}</div><div class="l"></div></td></tr>`}).join('')).join('')}</table></div>`}
-function monthRows(){const x=month();return[['Đầu máy',LV[x.i]+' tháng trước',...Array.from({length:x.N},(_,j)=>j+1),'Km tháng'],...x.rows.map(r=>[r.m.id,r.p?r.p.v[x.i]:'',...r.days.map(o=>[o.sc,o.code,o.note,o.dash?'-':'',o.at,o.km==null?'':nf(o.km),o.mt].filter(Boolean).join(' ')),r.sum])]}
+ ${teams.map(t=>(t?`<tr class="team"><td class="no" style="font-size:13px">${/^\d+$/.test(t)?'Đội ':''}${h(t)}</td><td></td>${Array.from({length:x.N},(_,j)=>`<td class="${we(x.mo,j+1)}"></td>`).join('')}<td></td></tr>`:'')+x.rows.filter(r=>(r.m.doi||'')===t).map(r=>{const [loai,so]=r.m.id.split('-');
+  return`<tr><td class="no">${r.m.tram?`<small style="color:#c0182b;font-weight:700">${h(r.m.tram)}</small>`:''}${h(so)}<small>${h(loai)}</small></td><td><div class="l"></div><div class="m">${r.p?nf(r.p.v[x.i]):'—'}</div><div class="l"></div></td>${r.days.map(o=>dayCell(r,o)).join('')}<td><div class="l"></div><div class="m">${nf(r.sum)}</div><div class="l"></div></td></tr>`}).join('')).join('')}</table></div>`}
+function monthRows(){const x=month();return[['Đầu máy',LV[x.i]+' tháng trước',...Array.from({length:x.N},(_,j)=>j+1),'Km tháng'],...x.rows.map(r=>[[r.m.id,r.m.tram].filter(Boolean).join(' '),r.p?r.p.v[x.i]:'',...r.days.map(o=>[o.sc,o.code,o.note,o.dash?'-':'',o.at,o.km==null?'':nf(o.km),o.mt].filter(Boolean).join(' ')),r.sum])]}
 function table(rows,color){return`<div class="scroll"><table>${rows.map((r,i)=>`<tr>${r.map((v,j)=>{let k='';if(color&&i&&j>=1&&j<=SHOW.length)k=level(L[r[0]].loai,j-1,v);return i?`<td class="${k}">${typeof v==='number'||v==null?nf(v):h(v)}</td>`:`<th>${h(v)}</th>`}).join('')}</tr>`).join('')}</table></div>`}
 function rep(){return`<div class="card"><h3>Nhật ký km chạy của đầu máy · Tháng ${+(form.mo||iso(new Date())).slice(5,7)} năm ${(form.mo||iso(new Date())).slice(0,4)}</h3><div><label>Tháng</label><input type="month" value="${h(form.mo||iso(new Date()).slice(0,7))}" onchange="form.mo=this.value;render()"></div>
  <p class="mut">Bấm vào ô ngày để nhập. Trong ô: ga đến và ký hiệu ở trên, km cộng dồn ở giữa, mác tàu ở dưới. Km cộng dồn là km R1, làm xong R1 thì về 0 từ ngày hôm sau. Cột tô màu xanh là thứ Bảy, Chủ nhật.</p>${monthTable()}<p><button onclick="csv(monthRows(),'nhat_ky_thang.csv')">Xuất Excel (CSV)</button></p></div>
@@ -286,7 +286,7 @@ function addSym(){const v=$('ns').value.trim();if(!v||stList().includes(v))retur
 async function file(name,text){try{if(dl)await dl.save({filename:name,data:text});else{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text]));a.download=name;a.click()}}catch(e){say('Chưa tải được file')}}
 function csv(rows,name){file(name,'﻿'+rows.map(r=>r.map(v=>{let s=String(v??'');if(/^[=+\-@]/.test(s)&&typeof v!=='number')s="'"+s;return'"'+s.replace(/"/g,'""')+'"'}).join(',')).join('\r\n'))}
 function backup(){file('sao_luu_km_'+iso(new Date())+'.json',JSON.stringify({L,cfg}))}
-async function restore(f){if(!f)return;try{const s=JSON.parse(await f.text());const list=Object.values(s.L).filter(m=>LIM[m.loai]&&/^D\d+E-\d+$/.test(m.id)&&m.base&&Array.isArray(m.base.v));list.forEach(m=>{L[m.id]=m;save(m.id)});if(s.cfg&&Array.isArray(s.cfg.st)){cfg=s.cfg;save()}render();say('Đã khôi phục '+list.length+' máy')}catch(e){say('File không đúng định dạng')}}
+async function restore(f){if(!f)return;try{const s=JSON.parse(await f.text());const list=Object.values(s.L).filter(m=>LIM[m.loai]&&/^D\d+E-\d+$/.test(m.id)&&m.base&&Array.isArray(m.base.v));list.forEach(m=>{L[m.id]=m;save(m.id)});if(s.cfg&&Array.isArray(s.cfg.st)){cfg=s.cfg;save()}const them=(s.themGa||[]).filter(g=>g.c&&!cfg.st.some(x=>x.c===g.c));if(them.length){them.forEach(g=>{const i=cfg.st.findIndex(x=>x.c===g.sau);cfg.st.splice(i<0?cfg.st.length:i+1,0,{c:g.c,n:g.n,p:null})});save()}render();say('Đã khôi phục '+list.length+' máy')}catch(e){say('File không đúng định dạng')}}
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
 </script>
