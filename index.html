@@ -264,8 +264,8 @@ function setCum(e){const m0=L[e.dataset.id],i=+e.dataset.i,d=KF.rd||iso(new Date
  const base=calc(m,d).v.slice();base[i]=v;m0.base={d,v:base};save(m0.id);render();say(m0.id+': đã lưu '+LV[i]+' = '+nf(v)+' tính đến hết '+vd(d))}
 function repRows(){const d=KF.rd||iso(new Date());return[['Đầu máy',...SHOW,'Trạng thái','SC trong ngày'],...sorted().map(m=>{const c=calc(m,d);return[m.id,...SHOW.map(n=>c.v[LV.indexOf(n)]),c.st,c.sc]})]}
 /* máy có ngày chốt sau cuối tháng trước: lùi mốc về cuối tháng trước bằng cách trừ km các chuyến nằm giữa (không lùi được nếu có sửa chữa chen giữa) */
-function effBase(m,prevEnd){if(m.base.d<=prevEnd)return m;const w=(m.ev||[]).filter(e=>e.d>prevEnd&&e.d<=m.base.d);if(w.some(e=>e.t==='sc'))return null;
- const s=w.filter(e=>e.t==='run').reduce((a,e)=>a+e.km,0);return{...m,base:{d:prevEnd,v:m.base.v.map(x=>Math.max(0,(x||0)-s))}}}
+function effBase(m,prevEnd){if(m.base.d<=prevEnd)return m;const w=(m.ev||[]).filter(e=>e.d>prevEnd&&e.d<=m.base.d);
+ const s=w.filter(e=>e.t==='run').reduce((a,e)=>a+e.km,0),top=Math.max(-1,...w.filter(e=>e.t==='sc').map(e=>LV.indexOf(e.cap)));return{...m,base:{d:prevEnd,v:m.base.v.map((x,j)=>j<=top?0:Math.max(0,(x||0)-s))}}}
 function month(){const mo=KF.mo||iso(new Date()).slice(0,7),[y,n]=mo.split('-').map(Number),N=new Date(y,n,0).getDate(),i=LV.indexOf('R1'),today=iso(new Date()),prevEnd=shift(mo+'-01',-1);
  return{mo,i,N,rows:sorted().sort((a,b)=>(a.tt||999)-(b.tt||999)).map(m0=>{const m=effBase(m0,prevEnd)||m0;const aR=runsOf(m),aS=(m.ev||[]).filter(e=>e.t==='sc').sort((a,b)=>a.d.localeCompare(b.d)||a.k-b.k),aT=(m.ev||[]).filter(e=>e.t==='st');const p=m.base.d<=prevEnd?calc(m,prevEnd):null;let sum=0;
   const days=Array.from({length:N},(_,j)=>{const d=mo+'-'+String(j+1).padStart(2,'0'),ev=(m.ev||[]).filter(e=>e.d===d).sort((a,b)=>a.k-b.k),runs=ev.filter(e=>e.t==='run'),sc=ev.filter(e=>e.t==='sc').map(e=>e.cap),st=ev.filter(e=>e.t==='st').pop();
