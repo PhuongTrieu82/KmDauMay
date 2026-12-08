@@ -83,7 +83,7 @@ function calc(m,upto){const c={at:'',last:'',v:m.base.v.map(x=>x||0),st:STT[0],s
  (m.ev||[]).filter(e=>e.d<=today).sort((a,b)=>a.d.localeCompare(b.d)||ORD[a.t]-ORD[b.t]||a.k-b.k).forEach(e=>{
   if(e.t==='st'){c.st=e.s;c.std=e.d;return}
   if(e.t==='run'){if(e.d>c.std)c.st=STT[0];c.at=atOf(e)||c.at;c.last=(e.mts&&e.mts.length)?e.mts[e.mts.length-1]:c.last}
-  if(e.d<=m.base.d)return;
+  if(e.t==='run'?e.d<=m.base.d:e.d<m.base.d)return;
   if(e.t==='run'){c.v=c.v.map(x=>x+e.km);if(e.d.slice(0,7)===today.slice(0,7))c.mk+=e.km;if(e.d===today)c.day+=e.km}
   if(e.t==='sc'){const i=LV.indexOf(e.cap);for(let j=0;j<=i;j++)c.v[j]=0;if(e.d===today)c.sc=e.cap}});
  return c}
@@ -191,13 +191,13 @@ function one(){const m=L[cur],c=calc(m),t=iso(new Date());
  <div class="card"><h3>Hạn kiểm định (báo trước 14 ngày)</h3><div class="row"><div><label>Hạn KĐTG</label>${dinp('kd',m.kdtg)}</div><div><label>Hạn ĐKĐM</label>${dinp('dk',m.dkdm)}</div></div><p><button onclick="saveDue()">Lưu hạn</button></p></div>
  <div class="card"><h3>Số km cuối tháng trước</h3>
  <div class="row">${LV.map((n,i)=>{const v=baseView(m)[i];return`<div><label>${n}</label><input inputmode="numeric" id="b${i}" value="${v?nf(v):''}"></div>`}).join('')}</div><p><button class="p" onclick="saveBase()">Lưu</button></p></div>
- <div class="card"><h3>Lịch sử</h3>${ev.map(e=>`<div class="row" style="flex-wrap:nowrap;border-top:1px solid var(--ln);padding:6px 0"><div style="flex:1;min-width:0">${vd(e.d)} · ${e.t==='run'?'<b>'+nf(e.km)+' km</b> '+h(e.mt):e.t==='sc'?'<b>Sửa chữa '+h(e.cap)+'</b>':h(e.s)+(e.note?' ('+h(e.note)+')':'')}${e.t!=='st'&&e.d<=m.base.d?' <span class="mut">(trước số đã nhập ở cột CẤP S/C, không cộng)</span>':''}${byTag(e)}</div><button style="flex:0;min-width:60px" onclick="two(this,()=>delEv(${+e.k}))">Xóa</button></div>`).join('')||'<p class="mut">Chưa có.</p>'}</div>
+ <div class="card"><h3>Lịch sử</h3>${ev.map(e=>`<div class="row" style="flex-wrap:nowrap;border-top:1px solid var(--ln);padding:6px 0"><div style="flex:1;min-width:0">${vd(e.d)} · ${e.t==='run'?'<b>'+nf(e.km)+' km</b> '+h(e.mt):e.t==='sc'?'<b>Sửa chữa '+h(e.cap)+'</b>':h(e.s)+(e.note?' ('+h(e.note)+')':'')}${e.t!=='st'&&(e.t==='run'?e.d<=m.base.d:e.d<m.base.d)?' <span class="mut">(trước số đã nhập ở cột CẤP S/C, không cộng)</span>':''}${byTag(e)}</div><button style="flex:0;min-width:60px" onclick="two(this,()=>delEv(${+e.k}))">Xóa</button></div>`).join('')||'<p class="mut">Chưa có.</p>'}</div>
  <div class="card"><button onclick="two(this,delLoco)">Xóa đầu máy này</button></div>`}
 
 const byTag=e=>e.by?' <span class="mut">· '+h(e.by)+'</span>':'';
 function two(b,fn){if(confirm('Xác nhận?'))fn()}
 function push(e){const m=L[cur];e.k=Date.now()*1000+Math.floor(Math.random()*1000);(m.ev=m.ev||[]).push(e);save(m.id)}
-function addSc(){const d=pd($('scd').value);if(!d)return say('Nhập ngày dạng dd/mm/yy');push({t:'sc',d,cap:$('scc').value});render();say(d<=L[cur].base.d?'Đã lưu, nhưng ngày này trước số km đã nhập ở cột CẤP S/C nên chưa tính':'Đã xác nhận sửa chữa')}
+function addSc(){const d=pd($('scd').value);if(!d)return say('Nhập ngày dạng dd/mm/yy');push({t:'sc',d,cap:$('scc').value});render();say(d<L[cur].base.d?'Đã lưu, nhưng ngày này trước số km đã nhập ở cột CẤP S/C nên chưa tính':'Đã xác nhận sửa chữa')}
 function addSt(){const d=pd($('std').value);if(!d)return say('Nhập ngày dạng dd/mm/yy');push({t:'st',d,s:$('sts').value});render();say('Đã lưu')}
 function saveDoi(){L[cur].doi=$('doi').value.trim();L[cur].tram=$('tram').value.trim();save(cur);render();say('Đã lưu')}
 function saveDue(){const a=pd($('kd').value),b=pd($('dk').value);if(a===null||b===null)return say('Ngày nhập dạng dd/mm/yy');L[cur].kdtg=a;L[cur].dkdm=b;save(cur);render();say('Đã lưu hạn')}
@@ -247,7 +247,7 @@ function daySc(){if(!$('cap').value)return say('Chọn cấp sửa chữa');cur=
   if(delta<0)return say(LV[r]+' hiện tại ('+nf(v[r])+') nhỏ hơn số bạn nhập, kiểm tra lại');
   push({t:'sc',d:KF.d,cap});for(let j=0;j<=i;j++)v[j]=delta;m0.base={d:E,v};save(cur);render();
   return say(m0.id+': '+LV[r]+' '+nf(v[r])+' - '+nf(ref)+' = '+nf(delta)+' km, ghi cho '+LV.slice(0,i+1).join(', '))}
- const old=KF.d<=L[cur].base.d;push({t:'sc',d:KF.d,cap:$('cap').value});render();say(old?'Đã lưu, nhưng ngày này trước số km đã nhập ở cột CẤP S/C nên chưa tính':'Đã lưu. Số km về 0 từ ngày hôm sau')}
+ const old=KF.d<L[cur].base.d;push({t:'sc',d:KF.d,cap:$('cap').value});render();say(old?'Đã lưu, nhưng ngày này trước số km đã nhập ở cột CẤP S/C nên chưa tính':'Đã lưu. Số km về 0 từ ngày hôm sau')}
 function cell(e){KF.id=e.dataset.id;KF.d=e.dataset.d;KF.legs=null;KF.km=null;KF.note='';go('run')}
 const legKm=g=>g.a&&g.b&&g.a!==g.b?dist(g.a,g.b):null;
 function total(){let sum=0,ok=true,any=false;KF.legs&&KF.legs.forEach((g,i)=>{const k=legKm(g),p=$('lk'+i);let t='';if(g.a&&g.b){any=true;if(k==null){ok=false;t=g.a===g.b?'Ga đi và đến trùng nhau, hãy nhập tổng km bằng tay.':'Chưa có cự ly. Thêm lý trình ở Danh mục hoặc nhập tổng km bằng tay.'}else{sum+=k;t='Cự ly: '+nf(k)+' km'}}if(p)p.textContent=t});
