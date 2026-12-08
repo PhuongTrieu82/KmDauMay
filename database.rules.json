@@ -1,0 +1,14 @@
+{
+  "rules": {
+    "kmUsers": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": false
+      }
+    },
+    "km": {
+      ".read": "auth != null && root.child('kmUsers').child(auth.uid).val() === true",
+      ".write": "auth != null && root.child('kmUsers').child(auth.uid).val() === true"
+    }
+  }
+}

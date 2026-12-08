@@ -1,0 +1,12 @@
+CÀI ĐẶT (dự án Firebase: kmdaumay)
+1. Authentication > Sign-in method: bật Email/Password. Tab Users: thêm 2 người, chép User UID.
+2. Realtime Database > Rules: thay toàn bộ bằng nội dung database.rules.json, Publish.
+3. Realtime Database > Data: tạo kmUsers/<UID> = true (boolean) cho cả 2 người.
+4. Đưa toàn bộ file trong thư mục app lên một địa chỉ https (thay bản cũ nếu đã đưa lên).
+5. Mở app, đăng nhập bằng tài khoản vừa tạo. Đầu trang hiện "Đã đồng bộ".
+6. Nhập số đầu kỳ: Nhật ký > cột CẤP S/C R1 tháng trước, gõ trực tiếp vào ô của từng máy.
+
+LƯU Ý
+- Mất mạng vẫn nhập được trên app đã đăng nhập; mục chưa gửi hiện ở đầu trang.
+- Tránh hai người cùng nhập chuyến cho một đầu máy khi một người đang mất mạng.
+- "Xóa toàn bộ dữ liệu đầu máy" và "Khôi phục" áp dụng cho cả hai người.
