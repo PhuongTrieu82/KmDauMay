@@ -163,7 +163,7 @@ async function init(){
 
 /* ---- giao diện ---- */
 const TABS=[['home','Đầu máy'],['run','Nhập km'],['rep','Nhật ký'],['tong','Dự báo & Lũy tiến'],['set','Danh mục']];
-function go(t,id){if(t==='rep')KF.focus=1;tab=t;cur=id||null;render();scrollTo(0,0)}
+function go(t,id){if(t==='rep')KF.focus=1;tab=t;cur=id||null;render();scrollTo(0,0);if(t==='run'){const e=$('mt0');if(e)e.focus({preventScroll:true})}}
 function render(){
  $('nav').innerHTML=TABS.map(([k,n])=>`<button class="${tab===k||(k==='home'&&tab==='one')?'on':''}" onclick="go('${k}')">${n}</button>`).join('');
  if(tab==='one'&&!L[cur])tab='home';
@@ -173,7 +173,7 @@ function render(){
 
 function home(){const all=sorted();if(!all.length)return`<div class="card"><h3>Chưa có đầu máy</h3><p>Vào <b>Danh mục</b>, dán danh sách số máy để bắt đầu.</p><button class="p" onclick="go('set')">Thêm đầu máy</button></div>`;
  const warn=all.map(m=>({m,a:alerts(m)})).filter(x=>x.a.length).sort((a,b)=>Math.max(...b.a.map(i=>RANK[i.s]))-Math.max(...a.a.map(i=>RANK[i.s])));
- const card=({m,a})=>{const c=calc(m);return`<div class="card loco" data-id="${h(m.id)}" onclick="go('one',this.dataset.id)"><b>${h(m.id)}</b> <span class="mut">· ${h(c.st)}${c.at?' · đang ở '+h(gaName(c.at)):''}${c.last?' ('+h(c.last)+')':''} · tháng ${nf(c.mk)} km</span><div>${a.map(i=>`<span class="tag ${i.s}">${h(i.t)}</span>`).join('')}</div></div>`};
+ const card=({m,a})=>{const c=calc(m);return`<div class="card loco" data-id="${h(m.id)}" onclick="go('one',this.dataset.id)"><b>${h(m.id)}</b> <span class="mut">· ${h(c.st)}${c.at?' · đang ở '+h(gaName(c.at)):''}${c.last?' ('+h(c.last)+')':''} · tháng ${nf(c.mk)} km</span><div>${[0,1,2].map(i=>`<span class="tag ${level(m.loai,i,c.v[i])}">${LV[i]} ${nf(c.v[i])}</span>`).join('')}</div><div>${a.map(i=>`<span class="tag ${i.s}">${h(i.t)}</span>`).join('')}</div></div>`};
  return`<div class="card"><div class="chips">${['','D9E','D13E','D18E','D19E'].map(t=>`<button class="chip ${filter===t?'p':''}" onclick="filter='${t}';render()">${t||'Tất cả'}</button>`).join('')}</div></div>
  <h3>Cảnh báo (${warn.filter(x=>!filter||x.m.loai===filter).length})</h3>${warn.filter(x=>!filter||x.m.loai===filter).map(card).join('')||'<p class="mut">Không có cảnh báo.</p>'}
  <h3>Còn lại</h3>${all.filter(m=>(!filter||m.loai===filter)&&!alerts(m).length).map(m=>card({m,a:[]})).join('')||'<p class="mut">Không có.</p>'}`}
@@ -212,6 +212,11 @@ function delLoco(){const id=cur;delete L[id];save(id);go('home')}
 
 /* vị trí: ga đến của lần chạy gần nhất tính đến ngày d; '' nếu lần đó không ghi ga đến */
 const runsOf=m=>(m.ev||[]).filter(e=>e.t==='run').sort((a,b)=>a.d.localeCompare(b.d)||a.k-b.k);
+const MTPRE={'HQ2,1':{b:'H',km:378},'HQ1':{b:'H',km:212},'HQ2':{b:'ĐH'}};
+function onMt(i,v){const g=KF.legs[i];g.mt=v;const p=MTPRE[v.replace(/\s+/g,'').toUpperCase()];if(!p)return;
+ g.b=p.b;g.km=p.km!=null?p.km:null;KF.km=null;
+ if(KF.legs[i+1]){KF.legs[i+1].a=p.b;render();const e=$('mt'+i);if(e){e.focus();e.setSelectionRange(v.length,v.length)}}
+ else{const s=document.querySelectorAll('select.gb')[i];if(s)s.value=p.b;total()}}
 const posAt=(m,d)=>{const e=runsOf(m).filter(e=>e.d<=d).pop();return e?atOf(e):''};
 function nextFrom(m,d){const e=runsOf(m).find(e=>e.d>d),x=e&&String(e.mt||'').match(/([^\s,·→]+)→/);return x?{d:e.d,a:x[1]}:null}
 function syncLegs(){const m=L[KF.id],p=posAt(m,KF.d),g=KF.legs;
@@ -225,9 +230,9 @@ function run(){const all=sorted();if(!all.length)return'<div class="card">Hãy t
  const used=[...new Set(all.flatMap(m=>(m.ev||[]).flatMap(e=>e.mts||[])))];
  const ga=sel=>'<option value="">Chọn ga</option>'+cfg.st.map(s=>`<option value="${h(s.c)}" ${s.c===sel?'selected':''}>${h(s.c)} · ${h(s.n)}</option>`).join('');
  return`<div class="card"><div class="row"><div><label>Đầu máy</label><select onchange="KF.id=this.value;render()">${opt(all.map(m=>m.id),KF.id)}</select></div><div><label>Ngày</label>${dinp('rund',KF.d,"setDate(this,'d')")}</div></div></div>
- <datalist id="mts">${used.map(x=>`<option value="${h(x)}">`).join('')}</datalist>
- ${KF.legs.map((g,i)=>`<div class="card"><label>Chặng ${i+1}: mác tàu</label><input list="mts" value="${h(g.mt)}" placeholder="Ví dụ SE9, H6, SY2" oninput="KF.legs[${i}].mt=this.value">
- <div class="row"><div><label>Đi từ</label><select ${(i?KF.legs[i-1].b:KF.lock)?'disabled':''} onchange="setLeg(${i},'a',this.value)">${ga(g.a)}</select></div><div><label>Đến</label><select onchange="setLeg(${i},'b',this.value)">${ga(g.b)}</select></div></div>
+ <datalist id="mts">${[...new Set([...Object.keys(MTPRE),...used])].map(x=>`<option value="${h(x)}">`).join('')}</datalist>
+ ${KF.legs.map((g,i)=>`<div class="card"><label>Chặng ${i+1}: mác tàu</label><input list="mts" id="mt${i}" value="${h(g.mt)}" placeholder="Ví dụ SE9, H6, SY2" oninput="onMt(${i},this.value)">
+ <div class="row"><div><label>Đi từ</label><select ${(i?KF.legs[i-1].b:KF.lock)?'disabled':''} onchange="setLeg(${i},'a',this.value)">${ga(g.a)}</select></div><div><label>Đến</label><select class="gb" onchange="setLeg(${i},'b',this.value)">${ga(g.b)}</select></div></div>
  ${!i&&KF.lock?`<p class="mut">Đầu máy đang ở ${h(gaName(KF.lock))} nên mác tàu này xuất phát từ đó.</p>`:''}<p class="mut" id="lk${i}"></p>${KF.legs.length>1?`<button onclick="KF.legs.splice(${i},1);KF.km=null;render()">Bỏ chặng này</button>`:''}</div>`).join('')}
  ${nx?`<p class="tag y">Ngày ${vd(nx.d)} đã có chuyến xuất phát từ ${h(gaName(nx.a))}. Chuyến cuối của ngày đang nhập cần đến ga đó.</p>`:''}
  <div class="card"><button onclick="addLeg()">+ Thêm chặng</button>
@@ -249,10 +254,10 @@ function daySc(){if(!$('cap').value)return say('Chọn cấp sửa chữa');cur=
   return say(m0.id+': '+LV[r]+' '+nf(v[r])+' - '+nf(ref)+' = '+nf(delta)+' km, ghi cho '+LV.slice(0,i+1).join(', '))}
  const old=KF.d<L[cur].base.d;push({t:'sc',d:KF.d,cap:$('cap').value});render();say(old?'Đã lưu, nhưng ngày này trước số km đã nhập ở cột CẤP S/C nên chưa tính':'Đã lưu. Số km về 0 từ ngày hôm sau')}
 function cell(e){KF.id=e.dataset.id;KF.d=e.dataset.d;KF.legs=null;KF.km=null;KF.note='';go('run')}
-const legKm=g=>g.a&&g.b&&g.a!==g.b?dist(g.a,g.b):null;
-function total(){let sum=0,ok=true,any=false;KF.legs&&KF.legs.forEach((g,i)=>{const k=legKm(g),p=$('lk'+i);let t='';if(g.a&&g.b){any=true;if(k==null){ok=false;t=g.a===g.b?'Ga đi và đến trùng nhau, hãy nhập tổng km bằng tay.':'Chưa có cự ly. Thêm lý trình ở Danh mục hoặc nhập tổng km bằng tay.'}else{sum+=k;t='Cự ly: '+nf(k)+' km'}}if(p)p.textContent=t});
+const legKm=g=>g.km!=null?g.km:g.a&&g.b&&g.a!==g.b?dist(g.a,g.b):null;
+function total(){let sum=0,ok=true,any=false;KF.legs&&KF.legs.forEach((g,i)=>{const k=legKm(g),p=$('lk'+i);let t='';if(g.km!=null||(g.a&&g.b)){any=true;if(k==null){ok=false;t=g.a===g.b?'Ga đi và đến trùng nhau, hãy nhập tổng km bằng tay.':'Chưa có cự ly. Thêm lý trình ở Danh mục hoặc nhập tổng km bằng tay.'}else{sum+=k;t='Cự ly: '+nf(k)+' km'+(g.km!=null?' (mặc định theo mác tàu)':'')}}if(p)p.textContent=t});
  const e=$('km');if(e)e.value=KF.km!=null?KF.km:(any&&ok?sum:'')}
-function setLeg(i,f,v){KF.legs[i][f]=v;KF.km=null;if(f==='b'&&KF.legs[i+1]){KF.legs[i+1].a=v;render()}else total()}
+function setLeg(i,f,v){KF.legs[i][f]=v;KF.legs[i].km=null;KF.km=null;if(f==='b'&&KF.legs[i+1]){KF.legs[i+1].a=v;render()}else total()}
 function addLeg(){const p=KF.legs[KF.legs.length-1];KF.legs.push({mt:'',a:p.b,b:''});KF.km=null;render()}
 function addRun(){const km=num($('km').value);if(!(km>0))return say('Nhập số km lớn hơn 0');if(!KF.d)return say('Chọn ngày');
  const from=KF.legs[0].a;syncLegs();if(KF.legs[0].a!==from){render();return say('Vị trí đầu máy vừa thay đổi. Kiểm tra lại ga đi và số km')}
