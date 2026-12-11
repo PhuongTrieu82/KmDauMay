@@ -22,6 +22,7 @@ function flush(){for(const p in pend){const v=pend[p],uid=me.uid;if(flying[p]===
  ref.child(p).set(v==null?null:JSON.parse(v)).then(()=>{if(!me||me.uid!==uid)return;if(pend[p]===v){delete pend[p];if(v==null)delete remote[p];else remote[p]=v;lsPut('kmdm_pend_'+uid,pend)}delete flying[p];fail='';status()})
  .catch(e=>{fail='Máy chủ từ chối ghi: '+(e.code||e.message);status()})}status()}
 save=function(id){if(!ready)return say('Chưa tải xong dữ liệu, chưa lưu được');
+ undoHook(id);
  const now=id?flatLoco(id,L[id]):flatCfg(cfg),mine=p=>id?p.startsWith(`locos/${id}/`)||p.startsWith(`ev/${id}/`):p.startsWith('cfg/');
  for(const p in shadow)if(mine(p)&&!(p in now)){pend[p]=null;delete shadow[p]}
  for(const p in now)if(shadow[p]!==now[p])pend[p]=shadow[p]=now[p];

@@ -120,10 +120,14 @@ const endText=r=>r.s==='r'?'Đã quá':!r.end?'—':r.end.d?vd(r.end.d):'trên 1
 function fcOne(m){const f=forecast(m);return`<div class="card"><h3>Dự báo ngày đến hạn</h3><p class="mut">${f.a?'Tính theo trung bình '+nf(Math.round(f.a.km))+' km/ngày của '+f.a.days+' ngày gần nhất, kể cả ngày nghỉ.':'Chưa đủ dữ liệu để dự báo (cần nhập km, theo dõi ít nhất 7 ngày).'}</p>
  <div class="scroll"><table><tr><th>Cấp</th><th>Còn lại (km)</th><th>Dự kiến đến hạn</th><th>Hết dung sai</th></tr>${f.rows.map(r=>`<tr><td>${r.cap}</td><td class="${r.s==='g'?'':r.s}">${nf(Math.max(r.left,0))}</td><td>${dueText(r)}</td><td>${endText(r)}</td></tr>`).join('')}</table></div></div>`}
 // các cấp đến hạn trong n ngày tới (hoặc đã đến hạn); máy chưa đủ dữ liệu chỉ liệt kê cấp đã đến hạn
-function fcRows(n){const list=[];sorted().forEach(m=>forecast(m).rows.forEach(r=>{if(r.left<=0)list.push([-1,m.id,r]);else if(r.due&&r.due.n<=n)list.push([r.due.n,m.id,r])}));
- return[['Đầu máy','Cấp','Còn lại (km)','Dự kiến đến hạn','Hết dung sai'],...list.sort((a,b)=>a[0]-b[0]||a[2].i-b[2].i).map(([,id,r])=>[id,r.cap,Math.max(r.left,0),dueText(r),endText(r)])]}
-function fcAll(){const n=KF.fn||30,rows=fcRows(n),none=sorted().filter(m=>!avgKm(m)).length;return`<div class="card"><h3>Dự báo đến hạn sửa chữa</h3><label>Trong thời gian tới</label><select onchange="KF.fn=+this.value;render()">${[15,30,60,90,180].map(x=>`<option value="${x}" ${x===n?'selected':''}>${x} ngày</option>`).join('')}</select>
- <p class="mut">Dự báo theo km trung bình tối đa 30 ngày gần nhất.${none?' '+none+' máy chưa đủ dữ liệu, chỉ hiện cấp đã đến hạn.':''}</p>${rows.length>1?`<div class="scroll"><table>${rows.map((r,i)=>`<tr>${r.map((v,j)=>i?`<td>${j===2?nf(v):h(v)}</td>`:`<th>${h(v)}</th>`).join('')}</tr>`).join('')}</table></div><p><button onclick="csv(fcRows(KF.fn||30),'du_bao.csv')">Xuất Excel (CSV)</button></p>`:'<p class="mut">Không có cấp nào đến hạn.</p>'}</div>`}
+const fcHid=()=>KF.fh||['Ro'];
+function fcList(n){const list=[],hid=fcHid();sorted().forEach(m=>forecast(m).rows.forEach(r=>{if(hid.includes(r.cap))return;if(r.left<=0)list.push([-1,m.id,r]);else if(r.due&&r.due.n<=n)list.push([r.due.n,m.id,r])}));
+ return list.sort((a,b)=>a[0]-b[0]||a[2].i-b[2].i)}
+function fcRows(n){return[['Đầu máy','Cấp','Còn lại (km)','Dự kiến đến hạn','Hết dung sai'],...fcList(n).map(([,id,r])=>[id,r.cap,Math.max(r.left,0),dueText(r),endText(r)])]}
+function fcTog(c){const a=fcHid().slice(),i=a.indexOf(c);if(i<0)a.push(c);else a.splice(i,1);KF.fh=a;render()}
+function fcAll(){const n=KF.fn||30,rows=fcRows(n),none=sorted().filter(m=>!avgKm(m)).length,hid=fcHid();return`<div class="card"><h3>Dự báo đến hạn sửa chữa</h3><label>Trong thời gian tới</label><select onchange="KF.fn=+this.value;render()">${[15,30,60,90,180].map(x=>`<option value="${x}" ${x===n?'selected':''}>${x} ngày</option>`).join('')}</select>
+ <label style="margin-top:8px">Hiện các cấp (bấm để ẩn/hiện)</label><div class="chips">${SHOW.map(c=>`<button class="chip ${hid.includes(c)?'':'on'}" style="${hid.includes(c)?'opacity:.45':'background:var(--pri);color:var(--ptx)'}" onclick="fcTog('${c}')">${c}</button>`).join('')}</div>
+ <p class="mut">Dự báo theo km trung bình tối đa 30 ngày gần nhất. ${rows.length-1} dòng.${none?' '+none+' máy chưa đủ dữ liệu, chỉ hiện cấp đã đến hạn.':''}</p>${rows.length>1?`<div class="scroll"><table>${rows.map((r,i)=>`<tr>${r.map((v,j)=>i?`<td>${j===2?nf(v):h(v)}</td>`:`<th>${h(v)}</th>`).join('')}</tr>`).join('')}</table></div>`:'<p class="mut">Không có cấp nào đến hạn trong các cấp đang hiện.</p>'}</div>`}
 
 /* ---- tiện ích ---- */
 function iso(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
@@ -140,12 +144,26 @@ const h=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const $=id=>document.getElementById(id);
 const opt=(list,sel)=>list.map(x=>`<option ${x===sel?'selected':''}>${h(x)}</option>`).join('');
 const sorted=()=>Object.values(L).sort((a,b)=>a.id.localeCompare(b.id,'vi',{numeric:true}));
-function say(t){const m=$('msg');m.textContent=t;m.style.display='block';clearTimeout(say.t);say.t=setTimeout(()=>m.style.display='none',3500)}
+function say(t){const u=UNDO[UNDO.length-1];if(u&&!u.label&&Date.now()-u.t<2500)u.label=String(t).slice(0,110);const m=$('msg');m.textContent=t;m.style.display='block';clearTimeout(say.t);say.t=setTimeout(()=>m.style.display='none',3500)}
 
+/* ---- hoàn tác lần sửa gần nhất: mỗi lần lưu một máy, ghi lại bản trước đó của máy ấy ---- */
+const PREV={},UNDO=(()=>{try{const a=JSON.parse(localStorage.getItem('kmdm_undo'));return Array.isArray(a)?a:[]}catch(e){return[]}})();
+let undoing=false;
+function undoSave(){try{localStorage.setItem('kmdm_undo',JSON.stringify(UNDO))}catch(e){UNDO.splice(0,Math.ceil(UNDO.length/2))}}
+function snapAll(){for(const id in PREV)if(!L[id])delete PREV[id];for(const id in L)PREV[id]=JSON.stringify(L[id])}
+function undoHook(id){if(!id||undoing)return;const now=L[id]?JSON.stringify(L[id]):null,old=PREV[id];if(old==null||old===now)return;
+ const u=UNDO[UNDO.length-1],t=Date.now();
+ if(u&&u.id===id&&t-u.t<1500)u.t=t;else{UNDO.push({id,old,t,label:''});while(UNDO.length>20)UNDO.shift()}
+ PREV[id]=now;undoSave()}
+function undoLast(){const u=UNDO[UNDO.length-1];if(!u)return say('Không có gì để hoàn tác');
+ if(!confirm('Hoàn tác: '+(u.label||'lần sửa '+u.id)+'?'))return;
+ UNDO.pop();undoing=true;try{L[u.id]=JSON.parse(u.old);save(u.id)}finally{undoing=false}
+ PREV[u.id]=u.old;undoSave();render();say('Đã hoàn tác '+u.id)}
+const undoBar=()=>{const u=UNDO[UNDO.length-1];return u?`<p class="mut">Lần sửa gần nhất: ${h(u.label||'sửa '+u.id)} <button onclick="undoLast()">↶ Hoàn tác</button></p>`:''};
 /* ---- lưu trữ ---- */
 let dl=null,queue=Promise.resolve();
 function local(){try{localStorage.setItem('kmdm',JSON.stringify({L,cfg}))}catch(e){say('Không lưu được trên máy này. Hãy sao lưu.')}}
-function save(id){if(!col){local();return}
+function save(id){undoHook(id);if(!col){local();return}
  const key=id?'L_'+id:'cfg',src=id?L[id]:cfg,data=src?JSON.parse(JSON.stringify(src)):null;
  queue=queue.then(()=>data?col.doc(key).set(data):col.doc(key).delete()).catch(e=>say('Lưu online lỗi: '+(e.code||e.message)))}
 async function init(){
@@ -167,7 +185,7 @@ function go(t,id){if(t==='rep')KF.focus=1;tab=t;cur=id||null;render();scrollTo(0
 function render(){
  $('nav').innerHTML=TABS.map(([k,n])=>`<button class="${tab===k||(k==='home'&&tab==='one')?'on':''}" onclick="go('${k}')">${n}</button>`).join('');
  if(tab==='one'&&!L[cur])tab='home';
- $('main').innerHTML={home,one,run,rep,tong,set}[tab]();
+ snapAll();$('main').innerHTML={home,one,run,rep,tong,set}[tab]();
  document.body.classList.toggle('wide',tab==='rep');if(tab==='rep')bookInit();
  if(tab==='run')total()}
 
@@ -180,7 +198,7 @@ function home(){const all=sorted();if(!all.length)return`<div class="card"><h3>C
 
 function one(){const m=L[cur],c=calc(m),t=iso(new Date());
  const ev=(m.ev||[]).slice().sort((a,b)=>b.d.localeCompare(a.d)||b.k-a.k);
- return`<div class="card"><h3>${h(m.id)}</h3><div class="mut">${h(c.st)}${c.at?' · đang ở '+h(gaName(c.at)):''} · Tháng này ${nf(c.mk)}</div>
+ return`<div class="card"><h3>${h(m.id)}</h3><div class="mut">${h(c.st)}${c.at?' · đang ở '+h(gaName(c.at)):''} · Tháng này ${nf(c.mk)}</div>${undoBar()}
  <div class="lv" style="margin-top:8px">${LV.map((n,i)=>!SHOW.includes(n)?'':`<div class="${level(m.loai,i,c.v[i])}">${n}<b>${nf(c.v[i])}</b><span class="mut">/ ${nf(LIM[m.loai][i])}</span></div>`).join('')}</div>
  <p><button class="p" onclick="KF.id=cur;go('run')">+ Nhập km</button></p></div>
  ${fcOne(m)}
@@ -296,8 +314,17 @@ function setPrev(e){const m0=L[e.dataset.id],x=month(),i=+e.dataset.i,prevEnd=sh
  if(!m0||Number.isNaN(v)||v<0){render();return say('Km phải là số không âm')}
  const r=baseWith(m0,prevEnd,{[i]:v});if(r.skip.length){render();return say(skipMsg(m0.id,r.skip))}
  m0.base=r.base;save(m0.id);render();say(m0.id+': đã lưu '+LV[i]+' = '+nf(v)+' tính đến hết '+vd(prevEnd))}
+/* trả máy: ghi cấp sửa chữa vừa xong, km cấp đó và các cấp nhỏ hơn về 0 từ ngày làm */
+function tmCard(){const id=KF.tm,m=L[id];if(!m)return'';const d=KF.tmd||iso(new Date());
+ return`<div class="card" id="tmc" style="border:2px solid var(--pri)"><h3>Trả máy ${h(id)}</h3><p class="mut">Chọn cấp vừa sửa xong. Km cấp đó và các cấp nhỏ hơn về 0 từ ngày làm.</p><label>Ngày làm xong</label>${dinp('tmd',d,"setDate(this,'tmd')")}
+ <div class="chips" style="margin-top:8px">${SHOW.map(c=>`<button class="chip" data-id="${h(id)}" data-c="${h(c)}" onclick="traMay(this)">${h(c)}</button>`).join('')}<button class="chip" onclick="KF.tm=null;render()">Hủy</button></div></div>`}
+function traMay(b){const m=L[b.dataset.id],cap=b.dataset.c,d=KF.tmd||iso(new Date());if(!m)return;
+ if(d>iso(new Date()))return say('Chọn ngày không quá hôm nay');
+ if(d<m.base.d)return say('Ngày này trước ngày đã nhập số ('+vd(m.base.d)+'). Dùng tab Nhập km, ô Km cộng dồn');
+ if((m.ev||[]).some(e=>e.t==='sc'&&e.d===d&&e.cap===cap))return say(m.id+' đã ghi '+cap+' ngày '+vd(d)+' rồi');
+ const c0=cur;cur=m.id;push({t:'sc',d,cap});cur=c0;KF.tm=null;if(KF.rd&&KF.rd<d)KF.rd=d;render();say(m.id+': đã trả máy '+cap+' ngày '+vd(d)+', '+cap+' và các cấp nhỏ hơn về 0')}
 function cumTable(){const rows=repRows(),d=KF.rd||iso(new Date());
- return`<div class="scroll"><table>${rows.map((r,i)=>i?`<tr>${r.map((v,j)=>j>=1&&j<=LV.length?`<td class="${level(L[r[0]].loai,j-1,v)}"><input class="cv" inputmode="numeric" aria-label="${h(r[0])} ${LV[j-1]}" data-id="${h(r[0])}" data-i="${j-1}" value="${nf(v)}" onchange="setCum(this)"></td>`:`<td>${h(v)}${j===0&&chk(r.slice(1,7)).length?`<div style="color:#ff6b6b;font-size:11px;width:92px;white-space:normal">⚠ ${chk(r.slice(1,7)).join(', ')}</div>`:''}${j===0&&logDiff(L[r[0]],d).length?`<div style="color:#ffb347;font-size:11px;width:92px;white-space:normal">⚠ Lệch ${logDiff(L[r[0]],d).map(x=>x.n+' '+nf(x.f)).join(', ')}<br><button style="font-size:11px;padding:2px 6px" data-id="${h(r[0])}" onclick="fixLog(this.dataset.id)">Sửa theo nhật ký</button></div>`:''}</td>`).join('')}</tr>`:`<tr>${r.map(v=>`<th>${h(v)}</th>`).join('')}</tr>`).join('')}</table></div>`}
+ return`<div class="scroll"><table>${rows.map((r,i)=>i?`<tr>${r.map((v,j)=>j>=1&&j<=LV.length?`<td class="${level(L[r[0]].loai,j-1,v)}"><input class="cv" inputmode="numeric" aria-label="${h(r[0])} ${LV[j-1]}" data-id="${h(r[0])}" data-i="${j-1}" value="${nf(v)}" onchange="setCum(this)"></td>`:`<td>${h(v)}${j===0?`<div><button style="font-size:11px;padding:2px 6px;margin-top:3px" data-id="${h(r[0])}" onclick="KF.tm=this.dataset.id;KF.tmd=null;render();$('tmc').scrollIntoView({block:'center'})">Trả máy</button></div>`:''}${j===0&&chk(r.slice(1,7)).length?`<div style="color:#ff6b6b;font-size:11px;width:92px;white-space:normal">⚠ ${chk(r.slice(1,7)).join(', ')}</div>`:''}${j===0&&logDiff(L[r[0]],d).length?`<div style="color:#ffb347;font-size:11px;width:92px;white-space:normal">⚠ Lệch ${logDiff(L[r[0]],d).map(x=>x.n+' '+nf(x.f)).join(', ')}<br><button style="font-size:11px;padding:2px 6px" data-id="${h(r[0])}" onclick="fixLog(this.dataset.id)">Sửa theo nhật ký</button></div>`:''}</td>`).join('')}</tr>`:`<tr>${r.map(v=>`<th>${h(v)}</th>`).join('')}</tr>`).join('')}</table></div>`}
 /* số cấp tính thuần từ nhật ký: km các chuyến sau lần sửa chữa gần nhất có cấp >= cấp đó (null nếu chưa có lần sửa chữa nào, hoặc lần đó trước chuyến đầu tiên trong nhật ký: thiếu km giữa chừng) */
 function fromLog(m,d){const ev=(m.ev||[]).filter(e=>e.d<=d),fr=(m.ev||[]).filter(e=>e.t==='run').map(e=>e.d).sort()[0];return LV.map((_,j)=>{const sc=ev.filter(e=>e.t==='sc'&&LV.indexOf(e.cap)>=j).map(e=>e.d).sort().pop();
  return sc==null||fr==null||sc<fr?null:ev.filter(e=>e.t==='run'&&e.d>sc).reduce((a,e)=>a+e.km,0)})}
@@ -342,12 +369,12 @@ function monthTable(){const x=month(),lv=LV[x.i];
 function monthRows(){const x=month();return[['Đầu máy',LV[x.i]+' tháng trước',...Array.from({length:x.N},(_,j)=>j+1),'Km tháng'],...x.rows.map(r=>[[r.m.id,r.m.tram].filter(Boolean).join(' '),r.p?r.p.v[x.i]:'',...r.days.map(o=>[o.sc,o.code,o.note,o.dash?'-':'',o.at,o.km==null?'':nf(o.km),o.mt].filter(Boolean).join(' ')),r.sum])]}
 function table(rows,color){return`<div class="scroll"><table>${rows.map((r,i)=>`<tr>${r.map((v,j)=>{let k='';if(color&&i&&j>=1&&j<=SHOW.length)k=level(L[r[0]].loai,j-1,v);return i?`<td class="${k}">${typeof v==='number'||v==null?nf(v):h(v)}</td>`:`<th>${h(v)}</th>`}).join('')}</tr>`).join('')}</table></div>`}
 function rep(){return`<div class="card"><h3>Nhật ký km chạy của đầu máy · Tháng ${+(KF.mo||iso(new Date())).slice(5,7)} năm ${(KF.mo||iso(new Date())).slice(0,4)}</h3><div><label>Tháng</label><input type="month" value="${h(KF.mo||iso(new Date()).slice(0,7))}" onchange="KF.mo=this.value;render()"></div>
- ${monthTable()}<p><button onclick="csv(monthRows(),'nhat_ky_thang.csv')">Xuất Excel (CSV)</button></p></div>
+ ${undoBar()}${monthTable()}<p><button onclick="xlsxNhatKy()">Xuất Excel (.xlsx)</button></p></div>
  <div class="card"><h3>Ký hiệu ga</h3><p class="mut">${cfg.st.map(s=>h(s.c+': '+s.n)).join(' · ')} · CKH: chờ kế hoạch · LT: lâm tu · Ro, Rt, R1, R2, Rk, Rđ: cấp sửa chữa trong ngày · KĐTG: kiểm định thùng gió · ĐKĐM: đăng kiểm đầu máy · - : tiếp tục trạng thái trước</p></div>
 `}
 
 function tong(){return`${fcAll()}
- <div class="card"><h3>Km lũy tiến theo ngày</h3>${dinp('repd',KF.rd||iso(new Date()),"setDate(this,'rd')")}${cumTable()}<p><button onclick="csv(repRows(),'km_luy_tien.csv')">Xuất Excel (CSV)</button></p></div>`}
+ ${tmCard()}<div class="card"><h3>Km lũy tiến theo ngày</h3>${dinp('repd',KF.rd||iso(new Date()),"setDate(this,'rd')")}${undoBar()}${cumTable()}<p><button onclick="xlsxTong()">Xuất Excel (.xlsx: Lũy tiến + Dự báo)</button></p></div>`}
 
 function bookInit(){const w=document.getElementById('bkw'),b=document.getElementById('bkb'),bar=document.getElementById('bkbar');if(!w)return;
  const P=KF.bk||(KF.bk={x:0,y:0,w:0,h:0});
@@ -373,8 +400,89 @@ function addStation(){const c=$('sc').value.trim(),p=$('sp').value.trim();if(!c|
 function addSym(){const v=$('ns').value.trim();if(!v||stList().includes(v))return say('Nhập ký hiệu mới');(cfg.sym=cfg.sym||[]).push(v);save();render()}
 async function file(name,text){try{if(dl)await dl.save({filename:name,data:text});else{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text]));a.download=name;a.click()}}catch(e){say('Chưa tải được file')}}
 function csv(rows,name){file(name,'﻿'+rows.map(r=>r.map(v=>{let s=String(v??'');if(/^[=+\-@]/.test(s)&&typeof v!=='number')s="'"+s;return'"'+s.replace(/"/g,'""')+'"'}).join(',')).join('\r\n'))}
+/* ---- xuất .xlsx (tự viết, không cần thư viện): định dạng giống bảng trên app ---- */
+const XC=(()=>{const t=[];for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+function xCrc(u){let c=0xFFFFFFFF;for(let i=0;i<u.length;i++)c=XC[(c^u[i])&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0}
+function xZip(files){const enc=new TextEncoder(),parts=[],cd=[];let off=0;
+ const u16=n=>[n&255,n>>8&255],u32=n=>[n&255,n>>8&255,n>>16&255,n>>>24&255];
+ files.forEach(([name,txt])=>{const nm=enc.encode(name),data=enc.encode(txt),crc=xCrc(data);
+  const lh=[0x50,0x4b,3,4,...u16(20),...u16(0x0800),...u16(0),...u16(0),...u16(0x21),...u32(crc),...u32(data.length),...u32(data.length),...u16(nm.length),...u16(0)];
+  parts.push(new Uint8Array(lh),nm,data);
+  cd.push(new Uint8Array([0x50,0x4b,1,2,...u16(20),...u16(20),...u16(0x0800),...u16(0),...u16(0),...u16(0x21),...u32(crc),...u32(data.length),...u32(data.length),...u16(nm.length),...u16(0),...u16(0),...u16(0),...u16(0),...u32(0),...u32(off)]),nm);
+  off+=lh.length+nm.length+data.length});
+ const cs=cd.reduce((a,b)=>a+b.length,0);
+ return new Blob([...parts,...cd,new Uint8Array([0x50,0x4b,5,6,0,0,0,0,...u16(files.length),...u16(files.length),...u32(cs),...u32(off),0,0])],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})}
+const xEsc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,'');
+const xCol=n=>{let s='';for(n++;n>0;n=Math.floor((n-1)/26))s=String.fromCharCode(65+(n-1)%26)+s;return s};
+/* sổ làm việc: styles dùng chung; sheet = {name,cols:[rộng],rows:[{ht,cells:[{v,rich,s}]}],merges:[],freeze:[hàng,cột],land} */
+function xBook(){const fonts=[],fills=[],borders=[],xfs=[],cf={},cl={},cb={},cx={};
+ fills.push('<fill><patternFill patternType="none"/></fill>','<fill><patternFill patternType="gray125"/></fill>');
+ const fontXml=o=>`<font>${o.b?'<b/>':''}${o.i?'<i/>':''}<sz val="${o.sz||11}"/><color rgb="FF${o.col||'16202A'}"/><name val="Calibri"/><family val="2"/></font>`;
+ const font=o=>{const x=fontXml(o);return cf[x]??(cf[x]=fonts.push(x)-1)};
+ const fill=bg=>{if(!bg)return 0;return cl[bg]??(cl[bg]=fills.push(`<fill><patternFill patternType="solid"><fgColor rgb="FF${bg}"/><bgColor indexed="64"/></patternFill></fill>`)-1)};
+ const border=b=>{const k=b?'1':'0';return cb[k]??(cb[k]=borders.push(b?'<border><left style="thin"><color rgb="FF8A948F"/></left><right style="thin"><color rgb="FF8A948F"/></right><top style="thin"><color rgb="FF8A948F"/></top><bottom style="thin"><color rgb="FF8A948F"/></bottom><diagonal/></border>':'<border><left/><right/><top/><bottom/><diagonal/></border>')-1)};
+ font({});border(false);
+ const style=o=>{o=o||{};const fi=font(o),fl=fill(o.bg),bd=border(o.bd!==false&&o.bd!==0),nf=o.fmt==='#,##0'?3:0,k=[fi,fl,bd,nf,o.h||'',o.v||'',o.wrap?1:0].join('|');
+  return cx[k]??(cx[k]=xfs.push(`<xf numFmtId="${nf}" fontId="${fi}" fillId="${fl}" borderId="${bd}" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="${o.h||'general'}" vertical="${o.v||'center'}"${o.wrap?' wrapText="1"':''}/></xf>`)-1)};
+ style({bd:0});
+ const sheets=[];
+ const cellXml=(c,r,ci)=>{const ref=xCol(ci)+(r+1),s=c.s==null?0:c.s;
+  if(c.rich){return`<c r="${ref}" s="${s}" t="inlineStr"><is>${c.rich.map(x=>`<r><rPr>${x.b?'<b/>':''}${x.i?'<i/>':''}<sz val="${x.sz||11}"/><color rgb="FF${x.col||'16202A'}"/><rFont val="Calibri"/><family val="2"/></rPr><t xml:space="preserve">${xEsc(x.t)}</t></r>`).join('')}</is></c>`}
+  if(typeof c.v==='number'&&isFinite(c.v))return`<c r="${ref}" s="${s}"><v>${c.v}</v></c>`;
+  if(c.v==null||c.v==='')return`<c r="${ref}" s="${s}"/>`;
+  return`<c r="${ref}" s="${s}" t="inlineStr"><is><t xml:space="preserve">${xEsc(c.v)}</t></is></c>`};
+ const sheetXml=sh=>{const fz=sh.freeze,pane=fz?`<pane${fz[1]?` xSplit="${fz[1]}"`:''}${fz[0]?` ySplit="${fz[0]}"`:''} topLeftCell="${xCol(fz[1])}${fz[0]+1}" activePane="${fz[0]&&fz[1]?'bottomRight':fz[0]?'bottomLeft':'topRight'}" state="frozen"/>`:'';
+  const last=Math.max(...sh.rows.map(r=>r.cells.length))-1;
+  return`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="A1:${xCol(last)}${sh.rows.length}"/><sheetViews><sheetView showGridLines="0" workbookViewId="0">${pane}</sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/><cols>${sh.cols.map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>${sh.rows.map((r,ri)=>`<row r="${ri+1}"${r.ht?` ht="${r.ht}" customHeight="1"`:''}>${r.cells.map((c,ci)=>cellXml(c,ri,ci)).join('')}</row>`).join('')}</sheetData>${sh.merges&&sh.merges.length?`<mergeCells count="${sh.merges.length}">${sh.merges.map(m=>`<mergeCell ref="${m}"/>`).join('')}</mergeCells>`:''}<pageMargins left="0.3" right="0.3" top="0.4" bottom="0.4" header="0.2" footer="0.2"/><pageSetup paperSize="9" orientation="${sh.land?'landscape':'portrait'}" fitToWidth="1" fitToHeight="0"/></worksheet>`};
+ return{style,add:sh=>sheets.push(sh),
+  blob(){const n=sheets.length,S='http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+   return xZip([
+   ['[Content_Types].xml',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${sheets.map((_,i)=>`<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}</Types>`],
+   ['_rels/.rels',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+   ['xl/workbook.xml',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="${S}" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><bookViews><workbookView/></bookViews><sheets>${sheets.map((sh,i)=>`<sheet name="${xEsc(sh.name.replace(/[\[\]:*?\/\\]/g,' ').slice(0,31))}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join('')}</sheets></workbook>`],
+   ['xl/_rels/workbook.xml.rels',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheets.map((_,i)=>`<Relationship Id="rId${i+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i+1}.xml"/>`).join('')}<Relationship Id="rId${n+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`],
+   ['xl/styles.xml',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="${S}"><fonts count="${fonts.length}">${fonts.join('')}</fonts><fills count="${fills.length}">${fills.join('')}</fills><borders count="${borders.length}">${borders.join('')}</borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="${xfs.length}">${xfs.join('')}</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`],
+   ...sheets.map((sh,i)=>[`xl/worksheets/sheet${i+1}.xml`,sheetXml(sh)])])}}}
+function xSave(name,blob){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500);say('Đã xuất '+name)}
+const XLV={g:'D9F2E0',y:'FFF0B3',o:'FFD2A3',r:'FFC2C2'},XDAY={y:'FFF0A8',o:'FFCF9C',r:'FFB8B8'};
+const xHead=(X,t,bg)=>({v:t,s:X.style({b:1,sz:10,bg:bg||'E9E6DA',h:'center',wrap:1})});
+function xNhatKy(X){const x=month(),lv=LV[x.i],N=x.N,days=Array.from({length:N},(_,j)=>j+1),wk=j=>we(x.mo,j).trim()==='we';
+ const last=N+2,rows=[],E=()=>({s:X.style({})});
+ rows.push({ht:26,cells:[{v:'NHẬT KÝ KM CHẠY ĐẦU MÁY - THÁNG '+(+x.mo.slice(5,7))+' NĂM '+x.mo.slice(0,4),s:X.style({b:1,sz:14,bd:0,h:'left'})},...Array.from({length:last},()=>({s:X.style({bd:0})}))]});
+ rows.push({ht:34,cells:[xHead(X,'Số hiệu\nđầu máy'),xHead(X,'CẤP S/C\n'+lv+' tháng trước'),...days.map(d=>xHead(X,String(d),wk(d)?'B9D2EE':null)),xHead(X,'Km tháng')]});
+ const teams=[...new Set(x.rows.map(r=>r.m.doi||''))].sort((a,b)=>a.localeCompare(b,'vi',{numeric:true}));
+ teams.forEach(t=>{
+  if(t)rows.push({ht:20,cells:[{v:(/^\d+$/.test(t)?'Đội ':'')+t,s:X.style({b:1,sz:11,col:'C0182B',bg:'FBFAF6',h:'left'})},{s:X.style({bg:'FBFAF6'})},...days.map(d=>({s:X.style({bg:wk(d)?'CFE0F5':'FBFAF6'})})),{s:X.style({bg:'FBFAF6'})}]});
+  x.rows.filter(r=>(r.m.doi||'')===t).forEach(r=>{const [loai,so]=r.m.id.split('-');let note=false;
+   const cells=[{rich:[...(r.m.tram?[{t:r.m.tram+'\n',b:1,sz:8,col:'C0182B'}]:[]),{t:so,b:1,sz:16,col:'C0182B'},{t:'\n'+loai,sz:8,col:'55606A'}],s:X.style({bg:'FBFAF6',h:'center',wrap:1})},
+    {v:r.p&&r.p.v[x.i]?r.p.v[x.i]:'',s:X.style({b:1,sz:12,bg:'FBFAF6',h:'center',fmt:'#,##0'})}];
+   r.days.forEach((o,j)=>{const ckh=o.code==='CKH',red=[o.sc,ckh?'':o.code,o.dash?'-':''].filter(Boolean).join(' '),mid=o.km!=null?nf(o.km):ckh?'CKH':'',top=[ckh&&o.km!=null?'CKH':'',o.at].filter(Boolean).join(' ');
+    const bg=XDAY[o.cls]||(wk(j+1)?'CFE0F5':'FBFAF6'),st=X.style({bg,h:'center',wrap:1});
+    if(!(red||top||mid||o.note||o.mt)){cells.push({s:st});return}
+    if(o.note)note=true;
+    const rich=[];if(red)rich.push({t:red+(top?' ':''),b:1,sz:8,col:'C0182B'});rich.push({t:top+'\n',sz:8,col:'17357A'},{t:mid,b:1,sz:11},{t:'\n'},...(o.note?[{t:'<'+o.note+'>',i:1,sz:8,col:'55606A'},{t:'\n'}]:[]),{t:o.mt,sz:8,col:'17357A'});
+    cells.push({rich,s:st})});
+   cells.push({v:r.sum||'',s:X.style({b:1,sz:12,bg:'FBFAF6',h:'center',fmt:'#,##0'})});
+   rows.push({ht:note?62:48,cells})})});
+ rows.push({ht:8,cells:[]});
+ rows.push({ht:18,cells:[{v:'CKH: chờ kế hoạch · LT: lâm tu · Ro, Rt, R1, R2, Rk, Rđ: cấp sửa chữa trong ngày · KĐTG: kiểm định thùng gió · ĐKĐM: đăng kiểm đầu máy · - : tiếp tục trạng thái trước. Ô vàng/cam/đỏ: sắp đến hạn / đến hạn / quá dung sai.',s:X.style({sz:9,col:'55606A',bd:0,h:'left'})}]});
+ return{name:'Nhật ký '+x.mo.slice(5,7)+'-'+x.mo.slice(0,4),cols:[11,13,...days.map(()=>8.6),10],rows,freeze:[2,2],land:true}}
+function xLuyTien(X){const d=KF.rd||iso(new Date()),rows=[],head=['Đầu máy',...SHOW,'Trạng thái','SC trong ngày','Cảnh báo'];
+ rows.push({ht:26,cells:[{v:'KM LŨY TIẾN ĐẾN HẾT NGÀY '+vd(d),s:X.style({b:1,sz:14,bd:0,h:'left'})}]});
+ rows.push({ht:30,cells:head.map(t=>xHead(X,t,'D5E3F3'))});
+ repRows().slice(1).forEach(r=>{const m=L[r[0]],w=[];chk(r.slice(1,1+SHOW.length)).forEach(t=>w.push(t));logDiff(m,d).forEach(x=>w.push('Lệch '+x.n+': bảng '+nf(x.t)+', nhật ký '+nf(x.f)));
+  rows.push({ht:19,cells:[{v:r[0],s:X.style({b:1,col:'C0182B'})},...SHOW.map((c,j)=>({v:r[1+j],s:X.style({bg:XLV[level(m.loai,LV.indexOf(c),r[1+j])]||undefined,h:'right',fmt:'#,##0'})})),{v:r[1+SHOW.length],s:X.style({h:'center'})},{v:r[2+SHOW.length],s:X.style({h:'center'})},{v:w.join('; '),s:X.style({col:'B04A00'})}]})});
+ return{name:'Lũy tiến '+vd(d).replace(/\//g,'-'),cols:[13,...SHOW.map(()=>11),16,16,34],rows,freeze:[2,1],land:false}}
+function xDuBao(X){const n=KF.fn||30,rows=[];
+ rows.push({ht:26,cells:[{v:'DỰ BÁO ĐẾN HẠN SỬA CHỮA TRONG '+n+' NGÀY TỚI (cấp hiện: '+SHOW.filter(c=>!fcHid().includes(c)).join(', ')+')',s:X.style({b:1,sz:14,bd:0,h:'left'})}]});
+ rows.push({ht:30,cells:['Đầu máy','Cấp','Còn lại (km)','Dự kiến đến hạn','Hết dung sai'].map(t=>xHead(X,t,'D5E3F3'))});
+ fcList(n).forEach(([,id,r])=>rows.push({ht:19,cells:[{v:id,s:X.style({b:1,col:'C0182B'})},{v:r.cap,s:X.style({h:'center'})},{v:Math.max(r.left,0),s:X.style({bg:XLV[r.s]&&r.s!=='g'?XLV[r.s]:undefined,fmt:'#,##0',h:'right'})},{v:dueText(r),s:X.style({h:'center'})},{v:endText(r),s:X.style({h:'center'})}]}));
+ return{name:'Dự báo',cols:[13,8,14,18,16],rows,freeze:[2,0],land:false}}
+function xlsxNhatKy(){const X=xBook();X.add(xNhatKy(X));xSave('nhat_ky_thang_'+month().mo+'.xlsx',X.blob())}
+function xlsxTong(){const X=xBook();X.add(xLuyTien(X));X.add(xDuBao(X));xSave('km_luy_tien_'+(KF.rd||iso(new Date()))+'.xlsx',X.blob())}
+
 function backup(){file('sao_luu_km_'+iso(new Date())+'.json',JSON.stringify({L,cfg}))}
-async function restore(f){if(!f)return;try{const s=JSON.parse(await f.text());const list=Object.values(s.L).filter(m=>LIM[m.loai]&&/^D\d+E-\d+$/.test(m.id)&&m.base&&Array.isArray(m.base.v));list.forEach(m=>{L[m.id]=m;save(m.id)});if(s.cfg&&Array.isArray(s.cfg.st)){cfg=s.cfg;save()}const them=(s.themGa||[]).filter(g=>g.c&&!cfg.st.some(x=>x.c===g.c));if(them.length){them.forEach(g=>{const i=cfg.st.findIndex(x=>x.c===g.sau);cfg.st.splice(i<0?cfg.st.length:i+1,0,{c:g.c,n:g.n,p:null})});save()}render();say('Đã khôi phục '+list.length+' máy')}catch(e){say('File không đúng định dạng')}}
+async function restore(f){if(!f)return;try{const s=JSON.parse(await f.text());const list=Object.values(s.L).filter(m=>LIM[m.loai]&&/^D\d+E-\d+$/.test(m.id)&&m.base&&Array.isArray(m.base.v));undoing=true;try{list.forEach(m=>{L[m.id]=m;save(m.id)})}finally{undoing=false}if(s.cfg&&Array.isArray(s.cfg.st)){cfg=s.cfg;save()}const them=(s.themGa||[]).filter(g=>g.c&&!cfg.st.some(x=>x.c===g.c));if(them.length){them.forEach(g=>{const i=cfg.st.findIndex(x=>x.c===g.sau);cfg.st.splice(i<0?cfg.st.length:i+1,0,{c:g.c,n:g.n,p:null})});save()}render();say('Đã khôi phục '+list.length+' máy')}catch(e){say('File không đúng định dạng')}}
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
 </script>
