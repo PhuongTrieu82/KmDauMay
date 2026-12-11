@@ -27,20 +27,21 @@ save=function(id){if(!ready)return say('Chưa tải xong dữ liệu, chưa lưu
  for(const p in shadow)if(mine(p)&&!(p in now)){pend[p]=null;delete shadow[p]}
  for(const p in now)if(shadow[p]!==now[p])pend[p]=shadow[p]=now[p];
  lsPut('kmdm_pend_'+me.uid,pend);flush()};
-const basePush=push;push=function(e){e.by=userName();basePush(e)};
+const basePush=push;push=function(e){e.by=userName();e.uid=me.uid;e.ts=Date.now();basePush(e)};
 function show(){const a=document.activeElement;if(!a||!/INPUT|TEXTAREA|SELECT/.test(a.tagName))draw()}
 function draw(){status();if(!me){$('nav').innerHTML='';$('main').innerHTML=`<div class="card"><h3>Đăng nhập</h3><p class="mut">Dùng tài khoản app Km Đầu Máy.</p><label>Email</label><input id="em" type="email" autocomplete="username"><label>Mật khẩu</label><input id="pw" type="password" autocomplete="current-password" onkeydown="if(event.key==='Enter')login()"><p><button class="p" style="width:100%" onclick="login()">Đăng nhập</button></p></div>`;return}
  if(!ready){$('nav').innerHTML='';$('main').innerHTML=`<div class="card">${fail?`<p>${h(fail)}</p><p class="mut">Gửi mã này cho quản trị viên để cấp quyền:</p><p><b style="word-break:break-all">${h(me.uid)}</b></p>`:'<p>Đang tải dữ liệu… Lần đầu cần có mạng.</p>'}<button onclick="logout()">Đăng xuất</button></div>`;return}
  baseRender()}
 const baseRender=render,baseSet=set;
 render=function(){if(me&&ready)baseRender();else draw()};
-set=function(){return baseSet()+`<div class="card"><h3>Tài khoản</h3><p class="mut">${h(me.email)}. Dữ liệu dùng chung: sửa, xóa, khôi phục ở đây áp dụng cho cả hai người.</p><button onclick="two(this,logout)">Đăng xuất</button></div>`};
+set=function(){return(ADMIN?baseSet():'')+`<div class="card"><h3>Tài khoản</h3><p class="mut">${h(me.email)}${ADMIN?'. Quản trị viên: sửa được mọi dữ liệu, mọi thay đổi áp dụng cho tất cả người dùng.':'. Bạn xem được mọi dữ liệu, nhập chuyến và ký hiệu ở tab Nhập km, và chỉ sửa hoặc xóa được mục do chính bạn nhập trong 30 phút. Các mục khác do quản trị viên sửa.'}</p><button onclick="two(this,logout)">Đăng xuất</button></div>`};
 function login(){auth.signInWithEmailAndPassword($('em').value.trim(),$('pw').value).catch(e=>say('Không đăng nhập được: '+(e.code||e.message)))}
 function logout(){auth.signOut()}
-function onUser(u){if(ref)ref.off();ref=null;me=u;ready=false;fail='';remote={};pend={};flying={};L={};cfg=structuredClone(DEFCFG);KF={};draft={};
+function onUser(u){if(ref)ref.off();ref=null;me=u;ready=false;UID=u?u.uid:'';ADMIN=u?lsGet('kmdm_admin_'+u.uid)===true:false;fail='';remote={};pend={};flying={};L={};cfg=structuredClone(DEFCFG);KF={};draft={};
  if(!u)return draw();
  pend=lsGet('kmdm_pend_'+u.uid)||{};const c=lsGet('kmdm_cache_'+u.uid);if(c){remote=c;ready=true;build()}draw();
  ref=db.ref('km');
+ db.ref('kmAdmins/'+u.uid).once('value').then(x=>{const a=x.val()===true;lsPut('kmdm_admin_'+u.uid,a);if(a!==ADMIN){ADMIN=a;if(ready)render()}}).catch(()=>{});
  ref.on('value',s=>{remote=flatRemote(s.val());lsPut('kmdm_cache_'+u.uid,remote);const first=!ready;ready=true;fail='';build();first?draw():show();status()},
   e=>{ready=false;remote={};try{localStorage.removeItem('kmdm_cache_'+u.uid)}catch(x){}fail='Tài khoản chưa được cấp quyền xem dữ liệu km.';draw()});
  flush()}
