@@ -42,8 +42,11 @@ th,td{border:1px solid var(--ln);padding:5px 7px;text-align:right}th:first-child
 .cv{width:90px;border:0;background:transparent;text-align:right;font:inherit;color:inherit;padding:0}
 .dt{display:flex;gap:6px}.dt>input{flex:1}.cal{position:relative;flex:0 0 44px;display:flex;align-items:center;justify-content:center;border:1px solid var(--ln);border-radius:8px;background:var(--card)}.cal input{position:absolute;inset:0;opacity:0;padding:0;cursor:pointer}.cal input::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:auto;height:auto;cursor:pointer}
 .book td.day{min-width:60px;cursor:pointer}
-.book tr>:nth-child(2){position:sticky!important;left:var(--w1,58px);z-index:1;border-right:2px solid #55606a}
-.book th:nth-child(2){z-index:4}
+.book.k2 tr>:nth-child(2){position:sticky!important;left:var(--w1,58px);z-index:1;border-right:2px solid #55606a}
+.book.k2 th:nth-child(2){z-index:4}
+.book.fcg td.day{min-width:38px;height:38px;cursor:pointer;font-weight:700;font-size:14px}.book.fcg th{min-width:38px}
+.book td.fo,.book td.fr{outline:1px dashed #55606a;outline-offset:-3px;font-style:italic}.book td.fo{background:#ffcf9c}.book td.fr{background:#ffb8b8}
+.book tr.tot td{background:#e9e6da;font-weight:700}
 .book input.pv{width:80px}
 
 .book{overflow:auto;height:68vh;min-height:200px;max-height:none;resize:both;position:relative}
@@ -127,14 +130,29 @@ function fcOne(m){const f=forecast(m);return`<div class="card"><h3>Dự báo ng�
  <div class="scroll"><table><tr><th>Cấp</th><th>Còn lại (km)</th><th>Dự kiến đến hạn</th><th>Hết dung sai</th></tr>${f.rows.map(r=>`<tr><td>${r.cap}</td><td class="${r.s==='g'?'':r.s}">${nf(Math.max(r.left,0))}</td><td>${dueText(r)}</td><td>${endText(r)}</td></tr>`).join('')}</table></div></div>`}
 // các cấp đến hạn trong n ngày tới (hoặc đã đến hạn); máy chưa đủ dữ liệu chỉ liệt kê cấp đã đến hạn
 const fcHid=()=>KF.fh||['Ro'];
-function fcList(n){const list=[],hid=fcHid();sorted().forEach(m=>forecast(m).rows.forEach(r=>{if(hid.includes(r.cap))return;if(r.left<=0)list.push([-1,m.id,r]);else if(r.due&&r.due.n<=n)list.push([r.due.n,m.id,r])}));
- return list.sort((a,b)=>a[0]-b[0]||a[2].i-b[2].i)}
-function fcRows(n){return[['Đầu máy','Cấp','Còn lại (km)','Dự kiến đến hạn','Hết dung sai'],...fcList(n).map(([,id,r])=>[id,r.cap,Math.max(r.left,0),dueText(r),endText(r)])]}
 function fcTog(c){const a=fcHid().slice(),i=a.indexOf(c);if(i<0)a.push(c);else a.splice(i,1);KF.fh=a;render()}
-function fcAll(){const n=KF.fn||30,rows=fcRows(n),none=sorted().filter(m=>!avgKm(m)).length,hid=fcHid();return`<div class="card"><h3>Dự báo đến hạn sửa chữa</h3><label>Trong thời gian tới</label><select onchange="KF.fn=+this.value;render()">${[15,30,60,90,180].map(x=>`<option value="${x}" ${x===n?'selected':''}>${x} ngày</option>`).join('')}</select>
- <label style="margin-top:8px">Hiện các cấp (bấm để ẩn/hiện)</label><div class="chips">${SHOW.map(c=>`<button class="chip ${hid.includes(c)?'':'on'}" style="${hid.includes(c)?'opacity:.45':'background:var(--pri);color:var(--ptx)'}" onclick="fcTog('${c}')">${c}</button>`).join('')}</div>
- <p class="mut">Dự báo theo km trung bình tối đa 30 ngày gần nhất. ${rows.length-1} dòng.${none?' '+none+' máy chưa đủ dữ liệu, chỉ hiện cấp đã đến hạn.':''}</p>${rows.length>1?`<div class="scroll"><table>${rows.map((r,i)=>`<tr>${r.map((v,j)=>i?`<td>${j===2?nf(v):h(v)}</td>`:`<th>${h(v)}</th>`).join('')}</tr>`).join('')}</table></div>`:'<p class="mut">Không có cấp nào đến hạn trong các cấp đang hiện.</p>'}</div>`}
-
+/* mô phỏng từng ngày theo km trung bình: cấp nào chạm hạn thì ghi vào ngày đó, làm cấp nào thì cấp đó và các cấp nhỏ hơn về 0 */
+function fcSim(m,mo,N){const a=avgKm(m);if(!a)return null;const t=iso(new Date()),end=mo+'-'+String(N).padStart(2,'0'),v=calc(m).v.slice(),lim=LIM[m.loai],out={};let d=t,first=true;
+ while(d<=end){if(!first)for(let j=0;j<v.length;j++)v[j]+=a.km;
+  let h=-1;for(let j=0;j<v.length;j++)if(v[j]>=lim[j])h=j;
+  if(h>=0){if(d>=mo+'-01')out[d]={cap:LV[h],over:first};for(let j=0;j<=h;j++)v[j]=0}
+  first=false;d=shift(d,1)}
+ return out}
+function fcData(){const tm=iso(new Date()).slice(0,7),mo=KF.fm&&KF.fm>=tm?KF.fm:tm,N=new Date(+mo.slice(0,4),+mo.slice(5,7),0).getDate(),hid=fcHid();
+ const rows=sorted().map(m=>{const sim=fcSim(m,mo,N);return{m,nodata:!sim,cells:Array.from({length:N},(_,j)=>{const c=sim&&sim[mo+'-'+String(j+1).padStart(2,'0')];return c&&!hid.includes(c.cap)?c:null})}});
+ const cnt=Array.from({length:N},(_,j)=>rows.filter(r=>r.cells[j]).length);
+ return{mo,N,rows,cnt,over:rows.filter(r=>r.cells.some(c=>c&&c.over)).length,plan:rows.filter(r=>r.cells.some(Boolean)).length,nodata:rows.filter(r=>r.nodata).length}}
+function fc(){const x=fcData(),hid=fcHid(),tm=iso(new Date()).slice(0,7);
+ const teams=[...new Set(x.rows.map(r=>r.m.doi||''))].sort((a,b)=>a.localeCompare(b,'vi',{numeric:true}));
+ const row=r=>{const [loai,so]=r.m.id.split('-');return`<tr data-r="${h(r.m.id)}"><td class="no" data-id="${h(r.m.id)}" onclick="go('one',this.dataset.id)">${r.m.tram?`<small style="color:#c0182b;font-weight:700">${h(r.m.tram)}</small>`:''}${h(so)}<small>${h(loai)}</small></td>${r.cells.map((c,j)=>`<td class="day${c?c.over?' fr':' fo':''}${we(x.mo,j+1)}" data-id="${h(r.m.id)}" onclick="go('one',this.dataset.id)">${c?h(c.cap):''}</td>`).join('')}<td style="min-width:84px;font-size:11px;color:#55606a;padding:0 4px">${r.nodata?'Chưa đủ dữ liệu':''}</td></tr>`};
+ return`<div class="card"><h3>Dự báo cấp sửa chữa theo ngày</h3><label>Tháng</label><input type="month" min="${tm}" value="${h(x.mo)}" onchange="KF.fm=this.value;render()">
+ <label style="margin-top:8px">Hiện các cấp (bấm để ẩn/hiện)</label><div class="chips">${SHOW.map(c=>`<button class="chip" style="${hid.includes(c)?'opacity:.45':'background:var(--pri);color:var(--ptx)'}" onclick="fcTog('${c}')">${c}</button>`).join('')}</div>
+ <p class="mut">Đã đến hạn: <b>${x.over}</b> máy · Có dự kiến trong tháng: <b>${x.plan}</b> máy${x.nodata?' · Chưa đủ dữ liệu: '+x.nodata+' máy':''}.</p>
+ <div class="bkwrap"><div class="scroll book fcg" id="bkb"><table><tr><th class="no" style="font-size:12px;color:#16202a">Số hiệu<br>đầu máy</th>${Array.from({length:x.N},(_,j)=>`<th class="${we(x.mo,j+1)}">${j+1}</th>`).join('')}<th>Ghi chú</th></tr>
+ ${teams.map(t=>(t?`<tr class="team"><td class="no" style="font-size:13px">${/^\d+$/.test(t)?'Đội ':''}${h(t)}</td>${Array.from({length:x.N},(_,j)=>`<td class="${we(x.mo,j+1)}"></td>`).join('')}<td></td></tr>`:'')+x.rows.filter(r=>(r.m.doi||'')===t).map(row).join('')).join('')}
+ <tr class="tot"><td class="no" style="font-size:12px;color:#16202a">Số máy</td>${x.cnt.map(n=>`<td>${n||''}</td>`).join('')}<td></td></tr></table></div></div>
+ <p class="mut">Chỉ ghi tên cấp sẽ đến hạn. Ô đỏ: đã đến hạn từ hôm nay. Ô cam, chữ nghiêng, viền nét đứt: dự kiến. Một ngày có nhiều cấp cùng đến hạn chỉ ghi cấp cao nhất. Dự báo theo km trung bình tối đa 30 ngày gần nhất, giả định máy được sửa đúng ngày đến hạn rồi tính chu kỳ tiếp, nên càng xa càng kém chắc chắn. Máy đang chờ kế hoạch hoặc sửa chữa vẫn bị cộng km.</p>
+ <p><button onclick="xlsxDuBao()">Xuất Excel (.xlsx)</button></p></div>`}
 /* ---- tiện ích ---- */
 function iso(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 const vd=d=>d?d.slice(8,10)+'/'+d.slice(5,7)+'/'+d.slice(2,4):'';
@@ -186,13 +204,13 @@ async function init(){
  $('sync').textContent='Chỉ lưu trên trình duyệt này';render()}
 
 /* ---- giao diện ---- */
-const TABS=[['home','Đầu máy'],['run','Nhập km'],['rep','Nhật ký'],['tong','Dự báo & Lũy tiến'],['set','Danh mục']];
+const TABS=[['home','Đầu máy'],['run','Nhập km'],['rep','Nhật ký'],['fc','Dự báo'],['tong','Lũy tiến'],['set','Danh mục']];
 function go(t,id){if(t==='rep')KF.focus=1;tab=t;cur=id||null;render();scrollTo(0,0);if(t==='run'){const e=$('mt0');if(e)e.focus({preventScroll:true})}}
 function render(){
  $('nav').innerHTML=TABS.map(([k,n])=>`<button class="${tab===k||(k==='home'&&tab==='one')?'on':''}" onclick="go('${k}')">${k==='set'&&!ADMIN?'Tài khoản':n}</button>`).join('');
  if(tab==='one'&&!L[cur])tab='home';
- snapAll();$('main').innerHTML={home,one,run,rep,tong,set}[tab]();
- document.body.classList.toggle('wide',tab==='rep');if(tab==='rep')bookInit();
+ snapAll();$('main').innerHTML={home,one,run,rep,fc,tong,set}[tab]();
+ document.body.classList.toggle('wide',tab==='rep'||tab==='fc');if(tab==='rep')bookInit();else if(tab==='fc'){const c1=document.querySelector('#bkb th.no');if(c1)c1.parentNode.style.height='34px'}
  if(tab==='run')total()}
 
 function home(){const all=sorted();if(!all.length)return`<div class="card"><h3>Chưa có đầu máy</h3><p>Vào <b>Danh mục</b>, dán danh sách số máy để bắt đầu.</p><button class="p" onclick="go('set')">Thêm đầu máy</button></div>`;
@@ -373,7 +391,7 @@ function monthTable(){const x=month(),lv=LV[x.i];
   const mid=o.km!=null?nf(o.km):ckh?'CKH':'';const top=[ckh&&o.km!=null?'CKH':'',o.at].filter(Boolean).join(' ');
   return`<td class="day ${o.cls==='g'?'':o.cls}${we(x.mo,+o.d.slice(8))}" data-id="${h(r.m.id)}" data-d="${o.d}" onclick="cell(this)"><div class="l">${red?`<span class="red">${h(red)}</span> `:''}${h(top)}</div><div class="m">${h(mid)}</div>${o.note?`<div class="note">&lt;${h(o.note)}&gt;</div>`:''}<div class="l">${h(o.mt)}</div></td>`};
  const teams=[...new Set(x.rows.map(r=>r.m.doi||''))].sort((a,b)=>a.localeCompare(b,'vi',{numeric:true}));
- return`<div class="bkwrap" id="bkw"><div class="bkbar" id="bkbar">⠿ Di chuyển <button onclick="bookReset()">Đặt lại</button></div><div class="scroll book" id="bkb"><table><tr><th class="no" style="font-size:12px;color:#16202a">Số hiệu<br>đầu máy</th><th style="min-width:88px">CẤP S/C<br>${h(lv)} tháng trước</th>${Array.from({length:x.N},(_,j)=>`<th class="${we(x.mo,j+1)}">${j+1}</th>`).join('')}<th style="min-width:70px">Km tháng</th></tr>
+ return`<div class="bkwrap" id="bkw"><div class="bkbar" id="bkbar">⠿ Di chuyển <button onclick="bookReset()">Đặt lại</button></div><div class="scroll book k2" id="bkb"><table><tr><th class="no" style="font-size:12px;color:#16202a">Số hiệu<br>đầu máy</th><th style="min-width:88px">CẤP S/C<br>${h(lv)} tháng trước</th>${Array.from({length:x.N},(_,j)=>`<th class="${we(x.mo,j+1)}">${j+1}</th>`).join('')}<th style="min-width:70px">Km tháng</th></tr>
  ${teams.map(t=>(t?`<tr class="team"><td class="no" style="font-size:13px">${/^\d+$/.test(t)?'Đội ':''}${h(t)}</td><td></td>${Array.from({length:x.N},(_,j)=>`<td class="${we(x.mo,j+1)}"></td>`).join('')}<td></td></tr>`:'')+x.rows.filter(r=>(r.m.doi||'')===t).map(r=>{const [loai,so]=r.m.id.split('-');
   return`<tr data-r="${h(r.m.id)}"><td class="no">${r.m.tram?`<small style="color:#c0182b;font-weight:700">${h(r.m.tram)}</small>`:''}${h(so)}<small>${h(loai)}</small></td><td><div class="l"></div><div class="m"><input class="pv" inputmode="numeric" aria-label="${h(r.m.id)} ${h(lv)} tháng trước" placeholder="—" data-id="${h(r.m.id)}" data-i="${x.i}" value="${r.p&&r.p.v[x.i]?nf(r.p.v[x.i]):''}" ${ADMIN?'':'disabled'} onchange="setPrev(this)"></div><div class="l"></div></td>${r.days.map(o=>dayCell(r,o)).join('')}<td><div class="l"></div><div class="m">${nf(r.sum)}</div><div class="l"></div></td></tr>`}).join('')).join('')}</table></div></div>`}
 function monthRows(){const x=month();return[['Đầu máy',LV[x.i]+' tháng trước',...Array.from({length:x.N},(_,j)=>j+1),'Km tháng'],...x.rows.map(r=>[[r.m.id,r.m.tram].filter(Boolean).join(' '),r.p?r.p.v[x.i]:'',...r.days.map(o=>[o.sc,o.code,o.note,o.dash?'-':'',o.at,o.km==null?'':nf(o.km),o.mt].filter(Boolean).join(' ')),r.sum])]}
@@ -383,8 +401,7 @@ function rep(){return`<div class="card"><h3>Nhật ký km chạy của đầu m�
  <div class="card"><h3>Ký hiệu ga</h3><p class="mut">${cfg.st.map(s=>h(s.c+': '+s.n)).join(' · ')} · CKH: chờ kế hoạch · LT: lâm tu · Ro, Rt, R1, R2, Rk, Rđ: cấp sửa chữa trong ngày · KĐTG: kiểm định thùng gió · ĐKĐM: đăng kiểm đầu máy · - : tiếp tục trạng thái trước</p></div>
 `}
 
-function tong(){return`${fcAll()}
- ${tmCard()}<div class="card"><h3>Km lũy tiến theo ngày</h3>${dinp('repd',KF.rd||iso(new Date()),"setDate(this,'rd')")}${undoBar()}${cumTable()}<p><button onclick="xlsxTong()">Xuất Excel (.xlsx: Lũy tiến + Dự báo)</button></p></div>`}
+function tong(){return`${tmCard()}<div class="card"><h3>Km lũy tiến theo ngày</h3>${dinp('repd',KF.rd||iso(new Date()),"setDate(this,'rd')")}${undoBar()}${cumTable()}<p><button onclick="xlsxTong()">Xuất Excel (.xlsx)</button></p></div>`}
 
 function bookInit(){const w=document.getElementById('bkw'),b=document.getElementById('bkb'),bar=document.getElementById('bkbar');if(!w)return;
  const c1=b.querySelector('th.no');if(c1)b.style.setProperty('--w1',c1.offsetWidth+'px');
@@ -484,13 +501,23 @@ function xLuyTien(X){const d=KF.rd||iso(new Date()),rows=[],head=['Đầu máy',
  repRows().slice(1).forEach(r=>{const m=L[r[0]],w=[];chk(r.slice(1,1+SHOW.length)).forEach(t=>w.push(t));logDiff(m,d).forEach(x=>w.push('Lệch '+x.n+': bảng '+nf(x.t)+', nhật ký '+nf(x.f)));
   rows.push({ht:19,cells:[{v:r[0],s:X.style({b:1,col:'C0182B'})},...SHOW.map((c,j)=>({v:r[1+j],s:X.style({bg:XLV[level(m.loai,LV.indexOf(c),r[1+j])]||undefined,h:'right',fmt:'#,##0'})})),{v:r[1+SHOW.length],s:X.style({h:'center'})},{v:r[2+SHOW.length],s:X.style({h:'center'})},{v:w.join('; '),s:X.style({col:'B04A00'})}]})});
  return{name:'Lũy tiến '+vd(d).replace(/\//g,'-'),cols:[13,...SHOW.map(()=>11),16,16,34],rows,freeze:[2,1],land:false}}
-function xDuBao(X){const n=KF.fn||30,rows=[];
- rows.push({ht:26,cells:[{v:'DỰ BÁO ĐẾN HẠN SỬA CHỮA TRONG '+n+' NGÀY TỚI (cấp hiện: '+SHOW.filter(c=>!fcHid().includes(c)).join(', ')+')',s:X.style({b:1,sz:14,bd:0,h:'left'})}]});
- rows.push({ht:30,cells:['Đầu máy','Cấp','Còn lại (km)','Dự kiến đến hạn','Hết dung sai'].map(t=>xHead(X,t,'D5E3F3'))});
- fcList(n).forEach(([,id,r])=>rows.push({ht:19,cells:[{v:id,s:X.style({b:1,col:'C0182B'})},{v:r.cap,s:X.style({h:'center'})},{v:Math.max(r.left,0),s:X.style({bg:XLV[r.s]&&r.s!=='g'?XLV[r.s]:undefined,fmt:'#,##0',h:'right'})},{v:dueText(r),s:X.style({h:'center'})},{v:endText(r),s:X.style({h:'center'})}]}));
- return{name:'Dự báo',cols:[13,8,14,18,16],rows,freeze:[2,0],land:false}}
+function xDuBao(X){const x=fcData(),days=Array.from({length:x.N},(_,j)=>j+1),wk=j=>we(x.mo,j).trim()==='we',rows=[];
+ rows.push({ht:26,cells:[{v:'DỰ BÁO CẤP SỬA CHỮA - THÁNG '+(+x.mo.slice(5,7))+' NĂM '+x.mo.slice(0,4)+' (cấp hiện: '+SHOW.filter(c=>!fcHid().includes(c)).join(', ')+')',s:X.style({b:1,sz:14,bd:0,h:'left'})}]});
+ rows.push({ht:30,cells:[xHead(X,'Số hiệu\nđầu máy'),...days.map(d=>xHead(X,String(d),wk(d)?'B9D2EE':null)),xHead(X,'Ghi chú')]});
+ const teams=[...new Set(x.rows.map(r=>r.m.doi||''))].sort((a,b)=>a.localeCompare(b,'vi',{numeric:true}));
+ teams.forEach(t=>{
+  if(t)rows.push({ht:20,cells:[{v:(/^\d+$/.test(t)?'Đội ':'')+t,s:X.style({b:1,col:'C0182B',bg:'FBFAF6',h:'left'})},...days.map(d=>({s:X.style({bg:wk(d)?'CFE0F5':'FBFAF6'})})),{s:X.style({bg:'FBFAF6'})}]});
+  x.rows.filter(r=>(r.m.doi||'')===t).forEach(r=>{const [loai,so]=r.m.id.split('-');
+   rows.push({ht:28,cells:[{rich:[...(r.m.tram?[{t:r.m.tram+' ',b:1,sz:8,col:'C0182B'}]:[]),{t:so,b:1,sz:14,col:'C0182B'},{t:' '+loai,sz:8,col:'55606A'}],s:X.style({bg:'FBFAF6',h:'center'})},
+    ...r.cells.map((c,j)=>({v:c?c.cap:'',s:X.style({b:1,i:0,sz:11,bg:c?(c.over?'FFB8B8':'FFCF9C'):(wk(j+1)?'CFE0F5':'FBFAF6'),h:'center'})})),
+    {v:r.nodata?'Chưa đủ dữ liệu':'',s:X.style({sz:9,col:'55606A',bg:'FBFAF6'})}]})})});
+ rows.push({ht:22,cells:[{v:'Số máy',s:X.style({b:1,bg:'E9E6DA',h:'center'})},...x.cnt.map(n=>({v:n||'',s:X.style({b:1,bg:'E9E6DA',h:'center'})})),{s:X.style({bg:'E9E6DA'})}]});
+ rows.push({ht:8,cells:[]});
+ rows.push({ht:30,cells:[{v:'Ô đỏ: đã đến hạn từ hôm nay. Ô cam: dự kiến. Một ngày nhiều cấp cùng đến hạn chỉ ghi cấp cao nhất. Dự báo theo km trung bình tối đa 30 ngày gần nhất, giả định máy được sửa đúng ngày đến hạn.',s:X.style({sz:9,col:'55606A',bd:0,h:'left'})}]});
+ return{name:'Dự báo '+x.mo.slice(5,7)+'-'+x.mo.slice(0,4),cols:[12,...days.map(()=>5.2),16],rows,freeze:[2,1],land:true}}
 function xlsxNhatKy(){const X=xBook();X.add(xNhatKy(X));xSave('nhat_ky_thang_'+month().mo+'.xlsx',X.blob())}
-function xlsxTong(){const X=xBook();X.add(xLuyTien(X));X.add(xDuBao(X));xSave('km_luy_tien_'+(KF.rd||iso(new Date()))+'.xlsx',X.blob())}
+function xlsxDuBao(){const X=xBook();X.add(xDuBao(X));xSave('du_bao_'+fcData().mo+'.xlsx',X.blob())}
+function xlsxTong(){const X=xBook();X.add(xLuyTien(X));xSave('km_luy_tien_'+(KF.rd||iso(new Date()))+'.xlsx',X.blob())}
 
 /* chặn gọi trực tiếp hàm chỉ dành cho quản trị viên (lớp chặn thật là rules Firebase) */
 ['setPrev','setCum','fixLog','saveBase','saveDoi','saveDue','addSc','addSt','delLoco','daySc','traMay','undoLast','addLocos','restore','wipe'].forEach(n=>{const f=window[n];if(typeof f!=='function')return;window[n]=function(){if(!ADMIN){render();return say('Chỉ quản trị viên được sửa mục này')}return f.apply(this,arguments)}});
