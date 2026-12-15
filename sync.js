@@ -8,7 +8,7 @@ const lsGet=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return n
 const lsPut=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){say('Bộ nhớ máy đầy, hãy giữ mạng để gửi dữ liệu')}};
 const put=(o,k,v)=>{if(v!=null&&!(Array.isArray(v)&&!v.length))o[k]=JSON.stringify(v)};
 function flatLoco(id,m){const o={};if(!m)return o;META.forEach(f=>put(o,`locos/${id}/${f}`,m[f]));(m.ev||[]).forEach(e=>put(o,`ev/${id}/${e.k}`,e));return o}
-function flatCfg(c){const o={};['st','sym','tr'].forEach(f=>put(o,'cfg/'+f,c[f]));return o}
+function flatCfg(c){const o={};['st','sym','tr','avg'].forEach(f=>put(o,'cfg/'+f,c[f]));return o}
 function flatRemote(v){const o={};v=v||{};for(const id in v.locos||{})for(const f in v.locos[id])put(o,`locos/${id}/${f}`,v.locos[id][f]);
  for(const id in v.ev||{})for(const k in v.ev[id])put(o,`ev/${id}/${k}`,v.ev[id][k]);for(const f in v.cfg||{})put(o,'cfg/'+f,v.cfg[f]);return o}
 function build(){const all={...remote,...pend},raw={},ev={},c=structuredClone(DEFCFG);
