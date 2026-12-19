@@ -297,18 +297,20 @@ function run(){const all=sorted();if(!all.length)return'<div class="card">Hãy t
  ${KF.legs.map((g,i)=>`<div class="card"><label>Chặng ${i+1}: mác tàu</label><input list="mts" id="mt${i}" data-ent="run" enterkeyhint="done" value="${h(g.mt)}" placeholder="Ví dụ SE9, H6, SY2" oninput="onMt(${i},this.value)">
  <div class="row"><div><label>Đi từ</label><select ${(i?KF.legs[i-1].b:KF.lock)?'disabled':''} data-ent="run" onchange="setLeg(${i},'a',this.value)">${ga(g.a)}</select></div><div><label>Đến</label><select class="gb" data-ent="run" onchange="setLeg(${i},'b',this.value)">${ga(g.b)}</select></div></div>
  ${!i&&KF.lock?`<p class="mut">Đầu máy đang ở ${h(gaName(KF.lock))} nên mác tàu này xuất phát từ đó.</p>`:''}<p class="mut" id="lk${i}"></p>${KF.legs.length>1?`<button onclick="KF.legs.splice(${i},1);KF.km=null;render()">Bỏ chặng này</button>`:''}</div>`).join('')}
- ${KF.d!==tod?`<p class="mut">Đang nhập cho ngày ${vd(KF.d)}, không phải hôm nay. <button onclick="KF.d='${tod}';render()">Về hôm nay</button></p>`:''}${KF.edit?`<p class="tag y">${edDon()?'Đang sửa mục dồn ngày '+vd(KF.d)+'. Gõ tổng số phút dồn mới của ngày rồi bấm Lưu.':'Đang sửa chuyến ngày '+vd(KF.d)+'. Bấm Lưu để thay chuyến cũ, số lũy tiến đổi theo.'} <button onclick="cancelEdit()">Hủy sửa</button></p>`:''}
+ ${KF.d!==tod?`<p class="mut">Đang nhập cho ngày ${vd(KF.d)}, không phải hôm nay. <button onclick="KF.d='${tod}';render()">Về hôm nay</button></p>`:''}${KF.edit&&!edDon()?`<p class="tag y">Đang sửa chuyến ngày ${vd(KF.d)}. Bấm Lưu để thay chuyến cũ, số lũy tiến đổi theo. <button onclick="cancelEdit()">Hủy sửa</button></p>`:''}
  ${nx?`<p class="tag y">Ngày ${vd(nx.d)} đã có chuyến xuất phát từ ${h(gaName(nx.a))}. Chuyến cuối của ngày đang nhập cần đến ga đó.</p>`:''}
  <div class="card"><button onclick="addLeg()">+ Thêm chặng</button>
  <label>Tổng km (tự tính, có thể sửa hoặc nhập tay)</label><input inputmode="numeric" id="km" data-ent="run" enterkeyhint="done" oninput="KF.km=this.value" placeholder="Ví dụ 314">
- <label>Phút dồn (6 phút = 1 km, làm tròn lên)</label><input inputmode="numeric" id="ph" data-ent="run" enterkeyhint="done" placeholder="Ví dụ 20" value="${h(KF.ph||'')}" oninput="KF.ph=this.value;phHint()"><p class="mut" id="phh"></p>${KF.note?`<p class="mut">Ghi chú cũ của chuyến: ${h(KF.note)}</p>`:''}
- <p><button class="p" style="width:100%" onclick="addRun()">Lưu và cộng dồn</button></p></div>
+ ${KF.note?`<p class="mut">Ghi chú cũ của chuyến: ${h(KF.note)}</p>`:''}
+ <p><button class="p" style="width:100%" onclick="addRun()">Lưu chuyến và cộng dồn</button></p></div>
+ <div class="card" style="border-left:6px solid #e0a000"><h3>Dồn (tính theo phút)</h3>${edDon()?`<p class="tag y">Đang sửa mục dồn ngày ${vd(KF.d)}. Gõ tổng số phút dồn mới của ngày rồi bấm Lưu dồn. <button onclick="cancelEdit()">Hủy sửa</button></p>`:''}<label>Số phút dồn (6 phút = 1 km, làm tròn lên)</label><input inputmode="numeric" id="ph" data-ent="don" enterkeyhint="done" placeholder="Ví dụ 20" value="${h(KF.ph||'')}" oninput="KF.ph=this.value;phHint()"><p class="mut" id="phh"></p>
+ <p><button style="width:100%;background:#e0a000;color:#1b1300;border-color:#e0a000;font-weight:700" onclick="addDon()">Lưu dồn và cộng dồn</button></p></div>
  <div class="card"><h3>Ký hiệu / sửa chữa ngày ${vd(KF.d)}</h3><div class="row"><select id="sym" data-ent="sym">${opt(stList().slice(1))}</select><button onclick="daySym()">Ghi ký hiệu</button></div><input id="symn" data-ent="sym" enterkeyhint="done" style="margin-top:8px" placeholder="Nội dung">
  ${ADMIN?`<div class="row" style="margin-top:8px"><select id="cap" data-ent="sc"><option value="">Chọn cấp sửa chữa</option>${opt(SHOW)}</select><button onclick="daySc()">Ghi cấp sửa chữa</button></div><input id="refkm" data-ent="sc" enterkeyhint="done" inputmode="numeric" style="margin-top:8px" placeholder="Km cộng dồn ngày này (R1 nếu làm Ro/Rt, cấp liền trên nếu cấp khác)">`:''}</div>
  <div class="card"><h3>${h(KF.id)} đã nhập ngày ${vd(KF.d)}</h3>${(L[KF.id].ev||[]).filter(e=>e.d===KF.d).map(e=>`<div class="row" style="flex-wrap:nowrap;margin-bottom:4px"><div style="flex:1;min-width:0">${e.t==='run'?'<b>'+nf(e.km)+' km</b> '+h(e.mt):e.t==='sc'?'<b>Xong '+h(e.cap)+'</b>':h(e.s)+(e.note?' ('+h(e.note)+')':'')}${byTag(e)}</div>${canEdit(e,L[KF.id])?`${e.t==='run'?`<button style="flex:0;min-width:60px" onclick="editRun(${+e.k})">Sửa</button>`:''}<button style="flex:0;min-width:60px" onclick="two(this,()=>{cur=KF.id;delEv(${+e.k})})">Xóa</button>`:''}</div>`).join('')||'<span class="mut">Chưa có.</span>'}
  <p><button onclick="go('rep')">Xem nhật ký tháng</button></p></div>`}
 /* Enter ở tab Nhập km = bấm nút của khối đang nhập */
-document.addEventListener('keydown',e=>{if(e.key!=='Enter'||e.repeat||e.isComposing||tab!=='run')return;const f={run:'addRun',sym:'daySym',sc:'daySc'}[e.target.dataset&&e.target.dataset.ent];if(!f)return;e.preventDefault();window[f]()});
+document.addEventListener('keydown',e=>{if(e.key!=='Enter'||e.repeat||e.isComposing||tab!=='run')return;const f={run:'addRun',don:'addDon',sym:'daySym',sc:'daySc'}[e.target.dataset&&e.target.dataset.ent];if(!f)return;e.preventDefault();window[f]()});
 function daySym(){cur=KF.id;push({t:'st',d:KF.d,s:$('sym').value,note:$('symn').value.trim()});render();say('Đã ghi ký hiệu')}
 function daySc(){if(!$('cap').value)return say('Chọn cấp sửa chữa');cur=KF.id;
  const rt=String($('refkm').value).trim();
@@ -337,33 +339,30 @@ const donKm=p=>Math.ceil(p/6-1e-9);
 function phHint(){const p=$('phh');if(!p)return;const m=L[KF.id],v=num($('ph').value);if(!m){p.textContent='';return}
  const ex=edDon()?0:(m.ev||[]).filter(e=>e.phut&&e.d===KF.d).reduce((a,e)=>a+e.phut,0),ok=v!=null&&v>0&&v%1===0;
  p.textContent=Number.isNaN(v)||(v!=null&&!ok)?'Nhập số phút nguyên':ok?(ex?'Ngày này đã dồn '+ex+' phút. Thêm '+v+' phút thành '+(ex+v)+' phút = '+donKm(ex+v)+' km':v+' phút = '+donKm(v)+' km'):ex?'Ngày này đã dồn '+ex+' phút = '+donKm(ex)+' km':''}
-function addRun(){const m=L[KF.id];if(!m)return;const km=num($('km').value),ph=num($('ph').value);
- if(Number.isNaN(ph)||(ph!=null&&!(ph>0&&ph%1===0)))return say('Phút dồn phải là số nguyên lớn hơn 0');
- if(Number.isNaN(km)||(km!=null&&!(km>0)))return say('Nhập số km lớn hơn 0');
- const was=KF.edit?(m.ev||[]).find(e=>e.k===KF.edit):null,wasDon=!!(was&&was.phut),wasTrip=wasDon?null:was;
- if(wasDon&&ph==null)return say('Nhập số phút dồn mới, hoặc bấm Xóa ở mục dồn để bỏ');
- if(km==null&&ph==null)return say('Nhập số km hoặc số phút dồn');
+function addRun(){const m=L[KF.id];if(!m)return;const km=num($('km').value);
+ if(km==null||Number.isNaN(km)||!(km>0))return say('Nhập số km lớn hơn 0');
  if(!KF.d)return say('Chọn ngày');
- cur=m.id;
+ const dd=edDon(),was=!dd&&KF.edit?(m.ev||[]).find(e=>e.k===KF.edit):null;cur=m.id;
  if(!ADMIN&&KF.d<=m.base.d)return say('Ngày '+vd(KF.d)+' đã có số km do quản trị viên nhập. Nhờ quản trị viên nhập hoặc sửa chuyến ngày này');
- if(KF.edit&&!canEdit(was||{},m))return say('Mục này đã quá 30 phút hoặc không phải do bạn nhập, không sửa được');
- let nx=null,at='',txt='';
- if(km>0){
-  const from=KF.legs[0].a;syncLegs();if(KF.legs[0].a!==from){render();return say('Vị trí đầu máy vừa thay đổi. Kiểm tra lại ga đi và số km')}
-  const last=KF.legs.filter(g=>g.b||g.mt.trim()).pop();at=last?last.b:'';
-  const mt=[...KF.legs.map(g=>[g.mt.trim(),g.a&&g.b?g.a+'→'+g.b:''].filter(Boolean).join(' ')).filter(Boolean),(KF.note||'').trim()].filter(Boolean).join(', ');
-  nx=nextFrom(m,KF.d);const mts=KF.legs.map(g=>g.mt.trim()).filter(Boolean);
-  if((m.ev||[]).some(e=>e.t==='run'&&e.k!==KF.edit&&e.d===KF.d&&e.km===km&&e.mt===mt)&&!confirm('Đã có chuyến giống hệt (cùng ngày, km, mác tàu). Vẫn lưu thêm?'))return;
-  if(wasTrip)dropRun(m,wasTrip);adjBase(m,KF.d,km);
-  push({t:'run',d:KF.d,km,mt,mts,at});
-  txt=(wasTrip?'Đã sửa chuyến, ':'Đã cộng ')+nf(km)+' km'+(wasTrip?' (trước '+nf(wasTrip.km)+' km)':'')}
- if(ph>0){
-  const old=wasDon?was:(m.ev||[]).find(e=>e.phut&&e.d===KF.d&&canEdit(e,m)),tot=wasDon||!old?ph:old.phut+ph,dk=donKm(tot);
-  if(old)dropRun(m,old);adjBase(m,KF.d,dk);
-  push({t:'run',d:KF.d,km:dk,mt:'Dồn '+tot+' phút',mts:[],at:'',phut:tot});
-  txt+=(txt?'; ':wasDon?'Đã sửa dồn: ':'Đã cộng dồn: ')+tot+' phút = '+dk+' km'}
- KF.edit=null;KF.legs=null;KF.km=null;KF.note='';KF.ph='';render();
- say(txt+' cho '+m.id+(nx&&at!==nx.a?'. Chú ý: chuyến ngày '+vd(nx.d)+' xuất phát từ '+gaName(nx.a)+', không nối với chuyến vừa nhập':''))}
+ if(was&&!canEdit(was,m))return say('Chuyến này đã quá 30 phút hoặc không phải do bạn nhập, không sửa được');
+ const from=KF.legs[0].a;syncLegs();if(KF.legs[0].a!==from){render();return say('Vị trí đầu máy vừa thay đổi. Kiểm tra lại ga đi và số km')}
+ const last=KF.legs.filter(g=>g.b||g.mt.trim()).pop(),at=last?last.b:'';
+ const mt=[...KF.legs.map(g=>[g.mt.trim(),g.a&&g.b?g.a+'→'+g.b:''].filter(Boolean).join(' ')).filter(Boolean),(KF.note||'').trim()].filter(Boolean).join(', ');
+ const nx=nextFrom(m,KF.d),mts=KF.legs.map(g=>g.mt.trim()).filter(Boolean);
+ if((m.ev||[]).some(e=>e.t==='run'&&e.k!==KF.edit&&e.d===KF.d&&e.km===km&&e.mt===mt)&&!confirm('Đã có chuyến giống hệt (cùng ngày, km, mác tàu). Vẫn lưu thêm?'))return;
+ if(was)dropRun(m,was);adjBase(m,KF.d,km);if(!dd)KF.edit=null;
+ push({t:'run',d:KF.d,km,mt,mts,at});KF.legs=null;KF.km=null;KF.note='';render();
+ say((was?'Đã sửa chuyến, ':'Đã cộng ')+nf(km)+' km cho '+m.id+(was?' (trước '+nf(was.km)+' km)':'')+(nx&&at!==nx.a?'. Chú ý: chuyến ngày '+vd(nx.d)+' xuất phát từ '+gaName(nx.a)+', không nối với chuyến vừa nhập':''))}
+function addDon(){const m=L[KF.id];if(!m)return;const ph=num($('ph').value);
+ if(ph==null||Number.isNaN(ph)||!(ph>0&&ph%1===0))return say('Phút dồn phải là số nguyên lớn hơn 0');
+ if(!KF.d)return say('Chọn ngày');cur=m.id;
+ const was=edDon()?(m.ev||[]).find(e=>e.k===KF.edit):null;
+ if(!ADMIN&&KF.d<=m.base.d)return say('Ngày '+vd(KF.d)+' đã có số km do quản trị viên nhập. Nhờ quản trị viên nhập hoặc sửa mục này');
+ if(was&&!canEdit(was,m))return say('Mục dồn này đã quá 30 phút hoặc không phải do bạn nhập, không sửa được');
+ const old=was||(m.ev||[]).find(e=>e.phut&&e.d===KF.d&&canEdit(e,m)),tot=was||!old?ph:old.phut+ph,dk=donKm(tot);
+ if(old)dropRun(m,old);adjBase(m,KF.d,dk);
+ push({t:'run',d:KF.d,km:dk,mt:'Dồn '+tot+' phút',mts:[],at:'',phut:tot});
+ KF.edit=null;KF.ph='';render();say((was?'Đã sửa dồn: ':'Đã cộng dồn: ')+tot+' phút = '+dk+' km cho '+m.id)}
 
 /* đặt km một số cấp tại cuối ngày d, giữ nguyên mọi cấp khác.
    d >= ngày chốt cũ: dời ngày chốt tới d. d < ngày chốt cũ: giữ ngày chốt, quy số về d bằng cách cộng km các chuyến nằm giữa;
