@@ -402,7 +402,7 @@ function month(){const mo=KF.mo||iso(new Date()).slice(0,7),[y,n]=mo.split('-').
  return{mo,i,N,rows:sorted().sort((a,b)=>(a.tt||999)-(b.tt||999)).map(m0=>{const m=effBase(m0,prevEnd)||m0;const aR=runsOf(m),aS=(m.ev||[]).filter(e=>e.t==='sc').sort((a,b)=>a.d.localeCompare(b.d)||a.k-b.k),aT=(m.ev||[]).filter(e=>e.t==='st');const p=m.base.d<=prevEnd?calc(m,prevEnd):null;let sum=0;
   const days=Array.from({length:N},(_,j)=>{const d=mo+'-'+String(j+1).padStart(2,'0'),ev=(m.ev||[]).filter(e=>e.d===d).sort((a,b)=>a.k-b.k),runs=ev.filter(e=>e.t==='run'),sc=ev.filter(e=>e.t==='sc').map(e=>e.cap),st=ev.filter(e=>e.t==='st').pop();
    const o={d,note:'',code:'',at:'',dash:false,km:null,mt:'',sc:sc.join(' '),cls:''};
-   if(runs.length){sum+=runs.reduce((a,e)=>a+e.km,0);const tr=runs.filter(e=>!e.phut),dn=runs.reduce((a,e)=>a+(e.phut||0),0);o.at=tr.length?atOf(tr[tr.length-1]):calc(m,d).at;o.mt=[tr.flatMap(e=>e.mts||[]).join('/'),dn?'dồn '+dn+"'":''].filter(Boolean).join(' ')}
+   if(runs.length){sum+=runs.reduce((a,e)=>a+e.km,0);const tr=runs.filter(e=>!e.phut);o.at=tr.length?atOf(tr[tr.length-1]):calc(m,d).at;o.mt=tr.flatMap(e=>e.mts||[]).join('/')}
    if(st){o.note=st.note||'';o.code=short(st.s)||'VD';o.at=o.at||calc(m,d).at}
    if(d>m.base.d&&d<=today){const before=calc(m,shift(d,-1));
     if(runs.length){o.km=before.v[i]+runs.reduce((a,e)=>a+e.km,0)}
