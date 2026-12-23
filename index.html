@@ -251,7 +251,15 @@ function one(){const m=L[cur],c=calc(m),t=iso(new Date());
 const byTag=e=>e.by?' <span class="mut">· '+h(e.by)+'</span>':'';
 function two(b,fn){if(confirm('Xác nhận?'))fn()}
 function push(e){const m=L[cur];e.k=Date.now()*1000+Math.floor(Math.random()*1000);while((m.ev||[]).some(x=>x.k===e.k))e.k++;(m.ev=m.ev||[]).push(e);save(m.id)}
-function addSc(){const d=pd($('scd').value);if(!d)return say('Nhập ngày dạng dd/mm/yy');push({t:'sc',d,cap:$('scc').value});render();say(d<L[cur].base.d?'Đã lưu, nhưng ngày này trước số km đã nhập ở cột CẤP S/C nên chưa tính':'Đã xác nhận sửa chữa')}
+/* ghi sửa chữa ngày d. Ngày d trước ngày đã nhập số (base.d) thì calc() bỏ qua, nên tính lại số các cấp <= cap ngay tại base.d = km các chuyến đã nhập từ ngày d đến base.d
+   (cấp đã có sửa chữa sau ngày d trong khoảng đó thì giữ nguyên). Ghi lại đúng cấp, đúng ngày đã có thì không tạo bản ghi thứ hai, chỉ tính lại. */
+function recSc(m,d,cap){const i=LV.indexOf(cap),past=d<m.base.d,dup=(m.ev||[]).some(e=>e.t==='sc'&&e.d===d&&e.cap===cap);let r=null;
+ if(dup&&!past)return m.id+' đã ghi '+cap+' ngày '+vd(d)+' rồi';
+ if(past){const sets={};for(let j=0;j<=i;j++)sets[j]=0;r=baseWith(m,d,sets);m.base=r.base}
+ cur=m.id;if(dup)save(m.id);else push({t:'sc',d,cap});render();
+ const ch=past?LV.slice(0,i+1).filter(n=>!r.skip.includes(n)):[];
+ return past?m.id+': đã ghi '+cap+' ngày '+vd(d)+(ch.length?', tính lại '+ch.join(', ')+' theo các chuyến đã nhập từ ngày đó đến '+vd(m.base.d):'')+(r.skip.length?(ch.length?'. ':', ')+r.skip.join(', ')+' giữ nguyên vì đã có sửa chữa sau đó':''):'Đã lưu. Số km về 0 từ ngày hôm sau'}
+function addSc(){const d=pd($('scd').value);if(!d)return say('Nhập ngày dạng dd/mm/yy');say(recSc(L[cur],d,$('scc').value))}
 function addSt(){const d=pd($('std').value);if(!d)return say('Nhập ngày dạng dd/mm/yy');push({t:'st',d,s:$('sts').value});render();say('Đã lưu')}
 function saveDoi(){L[cur].doi=$('doi').value.trim();L[cur].tram=$('tram').value.trim();save(cur);render();say('Đã lưu')}
 function saveDue(){const a=pd($('kd').value),b=pd($('dk').value);if(a===null||b===null)return say('Ngày nhập dạng dd/mm/yy');L[cur].kdtg=a;L[cur].dkdm=b;save(cur);render();say('Đã lưu hạn')}
@@ -320,7 +328,7 @@ function daySc(){if(!$('cap').value)return say('Chọn cấp sửa chữa');cur=
   if(delta<0)return say(LV[r]+' hiện tại ('+nf(v[r])+') nhỏ hơn số bạn nhập, kiểm tra lại');
   push({t:'sc',d:KF.d,cap});for(let j=0;j<=i;j++)v[j]=delta;m0.base={d:E,v};save(cur);render();
   return say(m0.id+': '+LV[r]+' '+nf(v[r])+' - '+nf(ref)+' = '+nf(delta)+' km, ghi cho '+LV.slice(0,i+1).join(', '))}
- const old=KF.d<L[cur].base.d;push({t:'sc',d:KF.d,cap:$('cap').value});render();say(old?'Đã lưu, nhưng ngày này trước số km đã nhập ở cột CẤP S/C nên chưa tính':'Đã lưu. Số km về 0 từ ngày hôm sau')}
+ say(recSc(L[cur],KF.d,$('cap').value))}
 function cell(e){KF.id=e.dataset.id;KF.d=e.dataset.d;KF.edit=null;KF.legs=null;KF.km=null;KF.note='';KF.ph='';go('run')}
 const legKm=g=>g.km!=null?g.km:g.a&&g.b&&g.a!==g.b?dist(g.a,g.b):null;
 function total(){let sum=0,ok=true,any=false;KF.legs&&KF.legs.forEach((g,i)=>{const k=legKm(g),p=$('lk'+i);let t='';if(g.km!=null||(g.a&&g.b)){any=true;if(k==null){ok=false;t=g.a===g.b?'Ga đi và đến trùng nhau, hãy nhập tổng km bằng tay.':'Chưa có cự ly. Thêm lý trình ở Danh mục hoặc nhập tổng km bằng tay.'}else{sum+=k;t='Cự ly: '+nf(k)+' km'+(g.km!=null?' (mặc định theo mác tàu)':'')}}if(p)p.textContent=t});
