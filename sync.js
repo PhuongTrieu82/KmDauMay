@@ -2,7 +2,7 @@
    Mỗi chuyến / sửa chữa / ký hiệu là một bản ghi riêng nên hai người nhập không đè nhau.
    Mục chưa gửi được giữ trên máy (pend) và gửi lại khi có mạng hoặc khi mở lại app. */
 const FB={apiKey:"AIzaSyCfnvbtW7LXE8QkiBAU_LyHXHvVh7OSoeE",authDomain:"kmdaumay.firebaseapp.com",databaseURL:"https://kmdaumay-default-rtdb.asia-southeast1.firebasedatabase.app",projectId:"kmdaumay",appId:"1:915072484134:web:e24b63221d0c68653f77e7"};
-const META=['id','loai','doi','tt','tram','base','kdtg','dkdm'];
+const META=['id','loai','doi','tt','tram','base','kdtg','dkdm','avg'];
 let db,auth,me=null,remote={},pend={},shadow={},flying={},ready=false,online=false,fail='',ref=null;
 const lsGet=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
 const lsPut=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){say('Bộ nhớ máy đầy, hãy giữ mạng để gửi dữ liệu')}};
