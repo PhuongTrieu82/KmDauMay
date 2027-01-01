@@ -320,13 +320,14 @@ function run(){const all=sorted();if(!all.length)return'<div class="card">Hãy t
  <p><button class="p" style="width:100%" onclick="addRun()">Lưu chuyến và cộng dồn</button></p></div>
  <div class="card" style="border-left:6px solid #e0a000"><h3>Dồn (tính theo phút)</h3>${edDon()?`<p class="tag y">Đang sửa mục dồn ngày ${vd(KF.d)}. Gõ tổng số phút dồn mới của ngày rồi bấm Lưu dồn. <button onclick="cancelEdit()">Hủy sửa</button></p>`:''}<label>Số phút dồn (6 phút = 1 km, làm tròn lên)</label><input inputmode="numeric" id="ph" data-ent="don" enterkeyhint="done" placeholder="Ví dụ 20" value="${h(KF.ph||'')}" oninput="KF.ph=this.value;phHint()"><p class="mut" id="phh"></p>
  <p><button style="width:100%;background:#e0a000;color:#1b1300;border-color:#e0a000;font-weight:700" onclick="addDon()">Lưu dồn và cộng dồn</button></p></div>
- <div class="card"><h3>Ký hiệu / sửa chữa ngày ${vd(KF.d)}</h3><div class="row"><select id="sym" data-ent="sym">${opt(stList().slice(1))}</select><button onclick="daySym()">Ghi ký hiệu</button></div><input id="symn" data-ent="sym" enterkeyhint="done" style="margin-top:8px" placeholder="Nội dung">
- ${ADMIN?`<div class="row" style="margin-top:8px"><select id="cap" data-ent="sc"><option value="">Chọn cấp sửa chữa</option>${opt(SHOW)}</select><button onclick="daySc()">Ghi cấp sửa chữa</button></div><input id="refkm" data-ent="sc" enterkeyhint="done" inputmode="numeric" style="margin-top:8px" placeholder="Km cộng dồn ngày này (R1 nếu làm Ro/Rt, cấp liền trên nếu cấp khác)">`:''}</div>
+ <div class="card"><h3>Ký hiệu / sửa chữa ngày ${vd(KF.d)}</h3><div class="row"><select id="sym" data-ent="sym">${opt(stList().slice(1).filter(x=>x!=='Đang sửa chữa'&&x!=='Lâm tu'))}</select><button onclick="daySym()">Ghi ký hiệu</button></div><input id="symn" data-ent="sym" enterkeyhint="done" style="margin-top:8px" placeholder="Nội dung">
+ ${ADMIN?`<div class="row" style="margin-top:8px"><select id="cap" data-ent="sc"><option value="">Chọn cấp sửa chữa</option>${opt(SHOW)}</select><button onclick="daySc()">Ghi cấp sửa chữa</button></div><input id="refkm" data-ent="sc" enterkeyhint="done" inputmode="numeric" style="margin-top:8px" placeholder="Km cộng dồn ngày này (R1 nếu làm Ro/Rt, cấp liền trên nếu cấp khác)">`:''}
+ <div class="row" style="margin-top:8px"><button style="flex:1" onclick="daySym('Lâm tu')">Ghi lâm tu</button></div></div>
  <div class="card"><h3>${h(KF.id)} đã nhập ngày ${vd(KF.d)}</h3>${(L[KF.id].ev||[]).filter(e=>e.d===KF.d).map(e=>`<div class="row" style="flex-wrap:nowrap;margin-bottom:4px"><div style="flex:1;min-width:0">${e.t==='run'?'<b>'+nf(e.km)+' km</b> '+h(e.mt):e.t==='sc'?'<b>Xong '+h(e.cap)+'</b>':h(e.s)+(e.note?' ('+h(e.note)+')':'')}${byTag(e)}</div>${canEdit(e,L[KF.id])?`${e.t==='run'?`<button style="flex:0;min-width:60px" onclick="editRun(${+e.k})">Sửa</button>`:''}<button style="flex:0;min-width:60px" onclick="two(this,()=>{cur=KF.id;delEv(${+e.k})})">Xóa</button>`:''}</div>`).join('')||'<span class="mut">Chưa có.</span>'}
  <p><button onclick="go('rep')">Xem nhật ký tháng</button></p></div>`}
 /* Enter ở tab Nhập km = bấm nút của khối đang nhập */
 document.addEventListener('keydown',e=>{if(e.key!=='Enter'||e.repeat||e.isComposing||tab!=='run')return;const f={run:'addRun',don:'addDon',sym:'daySym',sc:'daySc'}[e.target.dataset&&e.target.dataset.ent];if(!f)return;e.preventDefault();window[f]()});
-function daySym(){cur=KF.id;push({t:'st',d:KF.d,s:$('sym').value,note:$('symn').value.trim()});render();say('Đã ghi ký hiệu')}
+function daySym(lt){cur=KF.id;const v=lt==='Lâm tu'?lt:$('sym').value;push({t:'st',d:KF.d,s:v,note:$('symn').value.trim()});render();say(lt==='Lâm tu'?'Đã ghi lâm tu':'Đã ghi ký hiệu')}
 function daySc(){if(!$('cap').value)return say('Chọn cấp sửa chữa');cur=KF.id;
  const rt=String($('refkm').value).trim();
  if(rt){const m0=L[cur],cap=$('cap').value,i=LV.indexOf(cap),ref=num(rt),r=i<=1?2:i+1,E=shift(iso(new Date()),-1);
@@ -427,6 +428,8 @@ function month(){const mo=KF.mo||iso(new Date()).slice(0,7),[y,n]=mo.split('-').
    if(!ev.length&&d<=today){const pr=aR.filter(e=>e.d<d).pop(),nr=aR.find(e=>e.d>d),ls=aS.filter(e=>e.d<d).pop();
     if(ls&&(!pr||ls.d>=pr.d)){if(o.km==null)o.dash=true}
     else if(pr&&nr&&!aT.some(e=>e.d>pr.d&&e.d<d)){o.code='CKH';o.at=calc(m,d).at}}
+   if(j===0&&o.dash){const ls=aS.filter(e=>e.d<d).pop(),pr=aR.filter(e=>e.d<d).pop(),stc=calc(m,shift(d,-1)).st;
+    if(ls&&(!pr||ls.d>=pr.d))o.sc=ls.cap;if(stc!==STT[0])o.code=short(stc);if(o.sc||o.code)o.dash=false}
    return o});
   return{m,p,sum,days}})}}
 const we=(mo,d)=>[0,6].includes(new Date(mo+'-'+String(d).padStart(2,'0')+'T12:00:00').getDay())?' we':'';
@@ -468,7 +471,11 @@ function set(){return`<div class="card"><h3>Thêm đầu máy</h3><textarea id="
 function wipe(){if(!['XOA','XÓA','XOÁ'].includes($('wipeok').value.trim().toUpperCase().normalize('NFC')))return say('Gõ XOA vào ô để xác nhận');const ids=Object.keys(L);ids.forEach(id=>{delete L[id];save(id)});draft={};KF={};render();say('Đã xóa '+ids.length+' máy')}
 function addLocos(){let n=0;const bad=[];$('bulk').value.split(/[\n,;]+/).map(s=>s.trim().toUpperCase()).filter(Boolean).forEach(s=>{const x=s.match(/^(D9E|D13E|D18E|D19E)\s*-?\s*(\d+)$/);if(!x)return bad.push(s);const id=x[1]+'-'+x[2];if(L[id])return;L[id]=newLoco(id,$('bdoi').value.trim());save(id);n++});render();say('Đã thêm '+n+' máy. Nhập số km hiện có ở tab Dự báo & Lũy tiến'+(bad.length?'. Không đọc được: '+bad.join(', '):''))}
 function setPos(i,v){v=v.trim().replace(',','.');if(v!==''&&!isFinite(+v))return say('Lý trình phải là số');cfg.st[i].p=v===''?null:+v;save();say('Đã lưu')}
-function addStation(){const c=$('sc').value.trim(),p=$('sp').value.trim();if(!c||(p&&!isFinite(+p)))return say('Nhập ký hiệu và lý trình hợp lệ');cfg.st.push({c,n:$('sn').value.trim(),p:p?+p:null});save();render()}
+/* thêm ga rồi xếp theo lý trình. Ga chưa có lý trình (YV, TH, PT...) đi kèm ga có lý trình ngay sau nó, ga mới không có lý trình nằm cuối */
+function stInsert(ns){const g=[];let a=[];cfg.st.forEach(s=>{a.push(s);if(s.p!=null){g.push({p:s.p,a});a=[]}});
+ if(ns.p!=null)g.push({p:ns.p,a:[ns]});else a.push(ns);if(a.length)g.push({p:Infinity,a});
+ g.sort((x,y)=>x.p-y.p);cfg.st=g.flatMap(x=>x.a)}
+function addStation(){const c=$('sc').value.trim(),p=$('sp').value.trim();if(!c||(p&&!isFinite(+p)))return say('Nhập ký hiệu và lý trình hợp lệ');stInsert({c,n:$('sn').value.trim(),p:p?+p:null});save();render()}
 function addSym(){const v=$('ns').value.trim();if(!v||stList().includes(v))return say('Nhập ký hiệu mới');(cfg.sym=cfg.sym||[]).push(v);save();render()}
 async function file(name,text){try{if(dl)await dl.save({filename:name,data:text});else{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text]));a.download=name;a.click()}}catch(e){say('Chưa tải được file')}}
 function csv(rows,name){file(name,'﻿'+rows.map(r=>r.map(v=>{let s=String(v??'');if(/^[=+\-@]/.test(s)&&typeof v!=='number')s="'"+s;return'"'+s.replace(/"/g,'""')+'"'}).join(',')).join('\r\n'))}
