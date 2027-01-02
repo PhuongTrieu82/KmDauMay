@@ -47,6 +47,7 @@ th,td{border:1px solid var(--ln);padding:5px 7px;text-align:right}th:first-child
 .book.fcg td.day{min-width:38px;height:38px;cursor:pointer;font-weight:700;font-size:14px}.book.fcg th{min-width:38px}
 .book td.fo{color:#a86f00}.book td.fr{color:#d0021b}
 .book input.kd{width:54px;border:0;background:transparent;text-align:center;font:inherit;font-size:13px;color:#8a948f;padding:0;height:36px}.book input.kd.own{color:#16202a;font-weight:700}.book input.kd:disabled{opacity:1}.book td.kd{min-width:56px}
+.blink{animation:blink 1s steps(1,end) infinite;font-weight:700}@keyframes blink{50%{background:#d0021b;color:#fff}}
 .mobar{display:flex;gap:6px;margin:8px 0}.mobar>button{flex:0 0 72px;font-weight:700;font-size:17px}.mobar>input{flex:1;min-width:0}
 .avg{display:flex;gap:6px;align-items:center;margin-top:6px}.avg b{flex:0 0 42px}.avg .chip{font-size:13px;white-space:nowrap}.avg input{flex:1;text-align:right}
 .book tr.tot td{background:#e9e6da;font-weight:700}
@@ -316,7 +317,7 @@ function run(){const all=sorted();if(!all.length)return'<div class="card">Hãy t
  <datalist id="mts">${[...new Set([...Object.keys(MTPRE),...used])].map(x=>`<option value="${h(x)}">`).join('')}</datalist>
  ${KF.legs.map((g,i)=>`<div class="card"><label>Chặng ${i+1}: mác tàu</label><input list="mts" id="mt${i}" data-ent="run" enterkeyhint="done" value="${h(g.mt)}" placeholder="Ví dụ SE9, H6, SY2" oninput="onMt(${i},this.value)">
  <div class="row"><div><label>Đi từ</label><select ${(i?KF.legs[i-1].b:KF.lock)?'disabled':''} data-ent="run" onchange="setLeg(${i},'a',this.value)">${ga(g.a)}</select></div><div><label>Đến</label><select class="gb" data-ent="run" onchange="setLeg(${i},'b',this.value)">${ga(g.b)}</select></div></div>
- ${!i&&KF.lock?`<p class="mut">Đầu máy đang ở ${h(gaName(KF.lock))} nên mác tàu này xuất phát từ đó.</p>`:''}<p class="mut" id="lk${i}"></p><p class="tag y" id="wd${i}" style="display:none"></p>${KF.legs.length>1?`<button onclick="KF.legs.splice(${i},1);KF.km=null;render()">Bỏ chặng này</button>`:''}</div>`).join('')}
+ ${!i&&KF.lock?`<p class="mut">Đầu máy đang ở ${h(gaName(KF.lock))} nên mác tàu này xuất phát từ đó.</p>`:''}<p class="mut" id="lk${i}"></p><p class="tag y blink" id="wd${i}" style="display:none"></p>${KF.legs.length>1?`<button onclick="KF.legs.splice(${i},1);KF.km=null;render()">Bỏ chặng này</button>`:''}</div>`).join('')}
  ${KF.d!==tod?`<p class="mut">Đang nhập cho ngày ${vd(KF.d)}, không phải hôm nay. <button onclick="KF.d='${tod}';render()">Về hôm nay</button></p>`:''}${KF.edit&&!edDon()?`<p class="tag y">Đang sửa chuyến ngày ${vd(KF.d)}. Bấm Lưu để thay chuyến cũ, số lũy tiến đổi theo. <button onclick="cancelEdit()">Hủy sửa</button></p>`:''}
  ${nx?`<p class="tag y">Ngày ${vd(nx.d)} đã có chuyến xuất phát từ ${h(gaName(nx.a))}. Chuyến cuối của ngày đang nhập cần đến ga đó.</p>`:''}
  <div class="card"><button onclick="addLeg()">+ Thêm chặng</button>
